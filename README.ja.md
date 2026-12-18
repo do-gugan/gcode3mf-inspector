@@ -31,7 +31,7 @@ Bambu Studio でスライス／エクスポートした **`.gcode.3mf`**（通�
 
 ## 使い方
 
-1. このリポジトリ（または Releases）から `html/gcode3mf-inspector.html` をダウンロードし、**自分のパソコンに保存**します。
+1. このリポジトリ（または [Releases](https://github.com/do-gugan/gcode3mf-inspector/releases)）から `html/gcode3mf-inspector.html` をダウンロードし、**自分のパソコンに保存**します。
 2. 保存したファイルをブラウザで開きます（ダブルクリック）。Windows／macOS の Chrome・Edge・Safari・Firefox で動作します。
 3. `.gcode.3mf` をウィンドウにドラッグ＆ドロップするか、「ファイルを開く…」で選びます（複数可）。
 4. 上部の「単体」「比較」で表示を切り替えます。

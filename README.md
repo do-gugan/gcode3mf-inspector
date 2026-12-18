@@ -29,7 +29,7 @@ It is a **single HTML file**. It runs entirely in your browser and never sends y
 
 ## Usage
 
-1. Download `html/gcode3mf-inspector.html` from this repository (or from the Releases page) and **save it on your computer**.
+1. Download `html/gcode3mf-inspector.html` from this repository (or from the [Releases page](https://github.com/do-gugan/gcode3mf-inspector/releases)) and **save it on your computer**.
 2. Open the saved file in your browser (double-click it). Chrome, Edge, Safari and Firefox on Windows and macOS are supported.
 3. Drag and drop one or more `.gcode.3mf` files onto the window, or click **Open files…**.
 4. Use **Single** or **Compare** at the top to switch views.
