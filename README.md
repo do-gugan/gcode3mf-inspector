@@ -4,6 +4,8 @@
 
 A read-only viewer for the print settings stored inside **`.gcode.3mf`** files sliced/exported from Bambu Studio (not the regular project `.3mf` you save). It is meant for analyzing the sliced files you already have, such as the ones kept in a [Bambuddy](https://github.com/maziggy/bambuddy) print archive: check what settings an old print used, or find out what changed between a print that worked and one that didn't.
 
+A `.gcode.3mf` does not contain the 3D model itself (only the sliced G-code, thumbnails and a few info files), but it does carry all of your Bambu Studio slicer settings as metadata. This tool reads that metadata.
+
 It is a **single HTML file**. It runs entirely in your browser and never sends your files anywhere.
 
 > Version 0.1. This is an unofficial tool and is not affiliated with Bambu Lab or Bambuddy.
