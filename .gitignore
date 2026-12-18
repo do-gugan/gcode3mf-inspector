@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+# Sample print files can contain personal data (e.g. DesignerUserId) and your own models
+sample 3mf/
+*.3mf
+*.gcode
+# Internal notes
+gcode3mf-viewer-handoff.md

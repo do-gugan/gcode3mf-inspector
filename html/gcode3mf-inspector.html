@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<!--
+  .gcode.3mf Inspector — https://github.com/do-gugan/gcode3mf-inspector
+  Copyright (C) 2026 do-gugan
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published
+  by the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Affero General Public License for more details.
+  <https://www.gnu.org/licenses/agpl-3.0.html>
+
+  Bundled library: fflate 0.8.4 (MIT License, Copyright (c) 2023 Arjun Barrett)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>.gcode.3mf Inspector</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1d2330;--muted:#6b7280;--line:#d9dde3;--card:#fff;--accent:#0e7c66;--diff:#fff1b8;--diffel:#ffd666;--chg:#e6f4ff;--base:#f0faf6;--warn:#fff4e5;--warnline:#f0a14a;}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--fg);background:var(--bg)}
+header{position:sticky;top:0;z-index:30;background:#1d2330;color:#fff;display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0 8px 0 0;font-weight:600}
+header select{font:inherit;font-size:12px;background:#2b3343;color:#fff;border:1px solid #4b5563;border-radius:6px;padding:3px 4px}
+header button{font:inherit;border:1px solid #4b5563;background:#2b3343;color:#fff;border-radius:6px;padding:4px 12px;cursor:pointer}
+header button.on{background:var(--accent);border-color:var(--accent)}
+header .primary{background:#fff;color:#1d2330;border-color:#fff;font-weight:600}
+.offline{font-size:12px;color:#a7f3d0;margin-left:auto}
+#filelist{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:#2b3343;border-radius:12px;padding:2px 4px 2px 10px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.chip button{border:0;background:transparent;color:#cbd5e1;padding:0 6px;cursor:pointer}
+main{padding:12px 16px 40px}
+.status{min-height:0;padding:0 16px;color:var(--accent)}
+.status:empty{display:none}
+.status.err{color:#b42318}
+.emptybox{border:2px dashed var(--line);border-radius:12px;padding:48px;text-align:center;color:var(--muted);background:#fff}
+body.dragging main{outline:3px dashed var(--accent);outline-offset:-8px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+select,input[type=search]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:100%}
+input[type=search]{min-width:220px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tab.unsliced{opacity:.75}
+.tag{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:6px;background:#e5e7eb;color:#374151;vertical-align:1px}
+.tag.ok{background:#d1fae5;color:#065f46}
+.single{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;align-items:start}
+@media (max-width:900px){.single{grid-template-columns:1fr}}
+.side{position:sticky;top:56px;max-height:calc(100vh - 70px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.thumbwrap{text-align:center}
+.thumb{background:repeating-conic-gradient(#eef0f3 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:8px;display:flex;align-items:center;justify-content:center;aspect-ratio:1;max-width:320px;margin:0 auto}
+.thumb img{max-width:100%;max-height:100%}
+.thumb.small{max-width:110px;margin-top:4px}
+.thumb.none{color:var(--muted);font-size:12px}
+.seg{display:inline-flex;margin:8px 0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:12px;border:0;background:#fff;padding:3px 10px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+table.summary{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+table.summary th{text-align:left;font-weight:600;white-space:nowrap;vertical-align:top;padding:4px 8px 4px 0;color:#374151;width:1%}
+table.summary td{padding:4px 0;border-bottom:1px solid #f0f1f3;word-break:break-word}
+.fils .fil,.objs .obj{margin:1px 0}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #9ca3af;vertical-align:-2px;margin-right:4px}
+.use{color:#374151}
+.scale{font-size:12px;color:#9a3412;margin-left:8px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.center{text-align:center}
+.fileinfo{margin-top:12px;font-size:13px;display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.fileinfo ul{margin:2px 0 0 18px;padding:0}
+.note{background:#eef6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.note.warn{background:var(--warn);border-color:var(--warnline)}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+.count{color:var(--muted);font-size:12px;margin-left:auto}
+table.grid{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px}
+table.grid th,table.grid td{padding:4px 8px;border-bottom:1px solid #eceef1;vertical-align:top;text-align:left}
+table.grid thead th{position:sticky;top:48px;z-index:10;background:#f1f3f6;border-bottom:1px solid var(--line)}
+td.key{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:nowrap;cursor:help}
+td.key .badges{margin-left:6px}
+.badge{display:inline-block;font-family:system-ui,sans-serif;font-size:10px;background:#dbeafe;color:#1e40af;border-radius:4px;padding:0 4px;margin-right:3px;vertical-align:1px}
+tr.chg td.key{background:var(--chg)}
+tr.hl td{background:#fffbea}
+td .v{white-space:pre-wrap;word-break:break-all}
+.empty,.missing{color:var(--muted);font-style:italic;font-size:12px}
+.vec .el{display:flex;gap:6px;align-items:baseline;border-radius:3px;padding:0 2px}
+.vec .el.eldiff{background:var(--diffel)}
+.idx{font-size:10px;color:var(--muted);min-width:20px;font-family:ui-monospace,monospace}
+details.long summary{cursor:pointer;font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
+details.long pre{max-height:320px;overflow:auto;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:6px;margin:4px 0;font-size:11px;white-space:pre-wrap;word-break:break-all}
+.mapping{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.mapitem{padding:1px 6px;border-radius:5px}
+.mapitem.base{background:var(--base);outline:1px solid #a7d8c6}
+.mapbtns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.mapbtns button,.colhead button{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer}
+.cmpwrap{overflow-x:auto}
+table.cmp{table-layout:fixed}
+table.cmp th.corner{width:180px}
+table.cmp thead th{top:0}
+.cmpwrap{max-height:calc(100vh - 150px);overflow:auto;border-radius:8px}
+table.cmp td.key{position:sticky;left:0;background:#fff;z-index:5;white-space:normal;word-break:break-all;width:180px}
+table.cmp th.corner{position:sticky;left:0;z-index:12}
+table.cmp td{word-break:break-word}
+table.cmp td.diff{background:var(--diff)}
+table.cmp td.basecol{box-shadow:inset 3px 0 0 #9fd6c2}
+table.cmp th.basecol{background:#e3f4ec}
+.colhead{display:grid;gap:4px}
+.colhead select{width:100%;font-size:12px}
+.colrow{display:flex;align-items:center;gap:8px}
+.letter{font-weight:700;background:#1d2330;color:#fff;border-radius:4px;padding:0 7px}
+.baseradio{font-weight:400;font-size:12px;display:flex;align-items:center;gap:2px}
+.colhead .x{margin-left:auto}
+tr.section td{background:#f1f3f6;font-weight:600;position:sticky;left:0}
+#about{background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 14px;margin-bottom:12px}
+#about summary{cursor:pointer;padding:8px 0;font-weight:600}
+#about ul{margin-top:4px}
+footer{color:var(--muted);font-size:12px;padding:0 16px 24px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="app.title"></h1>
+  <button class="primary" id="openbtn" data-i18n="header.open"></button>
+  <input type="file" id="fileinput" accept=".3mf,.gcode" multiple hidden>
+  <button class="modebtn" data-mode="single" data-i18n="header.single"></button>
+  <button class="modebtn" data-mode="compare" data-i18n="header.compare"></button>
+  <button id="aboutbtn" data-i18n="header.about"></button>
+  <select id="langsel" data-i18n-title="header.lang"></select>
+  <div id="filelist"></div>
+  <span class="offline" data-i18n="header.offline" data-i18n-title="header.offlineTitle"></span>
+</header>
+<div id="status" class="status"></div>
+<main>
+  <details id="about">
+    <summary data-i18n="about.summary"></summary>
+    <div id="aboutbody"></div>
+  </details>
+  <div id="app"></div>
+</main>
+<footer data-i18n="footer"></footer>
+<script>
+/* fflate 0.8.4 — MIT License — https://github.com/101arrowz/fflate */
+!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";_e.deflate=xt,_e.deflateSync=zt,_e.inflate=St,_e.inflateSync=At,_e.gzip=Tt,_e.compress=Tt,_e.gzipSync=It,_e.compressSync=It,_e.gunzip=Ft,_e.gunzipSync=qt,_e.zlib=jt,_e.zlibSync=Gt,_e.unzlib=Bt,_e.unzlibSync=Ht,_e.gzip=Tt,_e.compress=Tt,_e.decompress=Vt,_e.decompressSync=Yt,_e.strToU8=tn,_e.strFromU8=nn,_e.zip=mn,_e.zipSync=bn,_e.unzip=Sn,_e.unzipSync=An;var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t,r,n=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads"),t=e.Worker,r=e.isMarkedAsUntransferable}catch(e){}_f.default=t?function(e,o,s,a){var u=!1,i=new t(e+n,{eval:!0}).on("error",function(e){return a(e,null)}).on("message",function(e){return a(null,e)}).on("exit",function(e){e&&!u&&a(Error("exited with code "+e),null)});return i.postMessage(s),i.postMessage=function(e,n){r&&n&&(n=n.filter(function(e){return!r(e)})),t.prototype.postMessage.call(i,e,n)},i.terminate=function(){return u=!0,t.prototype.terminate.call(i)},i}:function(e,t,r,n){setImmediate(function(){return n(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)});var o=function(){};return{terminate:o,postMessage:o}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a){var n=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return n.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],a(s,null)}else a(null,r)},n.postMessage(s),n};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var c=a(o,0),l=c.b,p=c.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],c=n-t[o],l=u[t[o]-1]++<<c,p=l|(1<<c)-1;l<=p;++l)a[v[l]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},D=function(t){return(t+7)/8|0},C=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,InvalidExtraField:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14,CommentTooLong:15};var T=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","invalid extra field","date not in range 1980-2099","filename too long","stream finishing","invalid zip data","comment too long"],I=function(t,n,r){var e=Error(n||T[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0,c=8*u,p=!e,v=r.i,d=p||2!=v,g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,T=r.m,U=r.n;if(!u||g&&!w)return p?new n(0):e.subarray(0,r.b||0);p&&(e=new n(3*u));var O=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}};do{if(!w){g=S(t,m,1);var F=S(t,m+1,3);if(m+=3,!F){var q=t[(V=D(m)+4)-4]|t[V-3]<<8,E=V+q;if(E>u){v&&I(0);break}d&&O(b+q),e.set(t.subarray(V,Math.min(E,V+e.length-b)),b),r.b=b+=q,r.p=m=8*E,r.f=g;continue}if(1==F)w=x,z=k,T=9,U=5;else if(2==F){var Z=S(t,m,31)+257,j=S(t,m+10,15)+4,G=Z+S(t,m+5,31)+1;m+=14;for(var $=new n(G),L=new n(19),B=0;B<j;++B)L[s[B]]=S(t,m+3*B,7);m+=3*j;var H=M(L),N=(1<<H)-1,P=y(L,H,1);for(B=0;B<G;){var V,Y=P[S(t,m,N)];if(m+=15&Y,(V=Y>>4)<16)$[B++]=V;else{var J=0,K=0;for(16==V?(K=3+S(t,m,3),m+=2,J=$[B-1]):17==V?(K=3+S(t,m,7),m+=3):18==V&&(K=11+S(t,m,127),m+=7);K--;)$[B++]=J}}var Q=$.subarray(0,Z),R=$.subarray(Z);T=M(Q),U=M(R),w=y(Q,T,1),z=y(R,U,1)}else I(1);if(m>c){v&&I(0);break}}d&&O(b+131072);for(var W=(1<<T)-1,X=(1<<U)-1,_=m;;_=m){var tt=(J=w[A(t,m)&W])>>4;if((m+=15&J)>c){v&&I(0);break}if(J||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[B=tt-257]))-1)+h[B],m+=it);var rt=z[A(t,m)&X],et=rt>>4;if(rt||I(3),m+=15&rt,R=l[et],et>3){var it=o[et];R+=A(t,m)&(1<<it)-1,m+=it}if(m>c){v&&I(0);break}d&&O(b+131072);var ot=b+nt;if(b<R){var st=f-R,at=Math.min(R,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-R]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=T,r.d=z,r.n=U)}while(!g&&(d||b<e.length));return b!=e.length&&p?C(e,0,b):e.subarray(0,b)},O=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},q=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(s<=1){var u=s&&i[0].s,h=new n(u+1);return h[u]=1,{t:h,l:1}}i.sort(function(t,n){return t.f-n.f}),i.push({s:-1,f:25001});var f=i[0],c=i[1],l=0,p=1,v=2;for(i[0]={s:-1,f:f.f+c.f,l:f,r:c};p!=s-1;)f=i[i[l].f<i[v].f?l++:v++],c=i[l!=p&&i[l].f<i[v].f?l++:v++],i[p++]={s:-1,f:f.f+c.f,l:f,r:c};var d=a[0].s;for(o=1;o<s;++o)a[o].s>d&&(d=a[o].s);var g=new r(d+1),y=E(i[p-1],g,0);if(y>e){o=0;var m=0,b=y-e,w=1<<b;for(a.sort(function(t,n){return g[n.s]-g[t.s]||t.f-n.f});o<s;++o){var x=a[o].s;if(!(g[x]>e))break;m+=w-(1<<y-g[x]),g[x]=e}for(m>>=b;m>0;){var z=a[o].s;g[z]<e?m-=1<<e-g[z]++-1:++o}for(;o>=0&&m;--o){var k=a[o].s;g[k]==e&&(--g[k],++m)}y=e}return{t:new n(g),l:y}},E=function(t,n,r){return-1==t.s?Math.max(E(t.l,n,r+1),E(t.r,n,r+1)):n[t.s]=r},Z=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},j=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},G=function(t,n,r){var e=r.length,i=D(n+2);t[i]=e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},$=function(t,n,e,a,u,h,f,c,l,p,v){O(n,v++,e),++u[256];for(var d=q(u,15),g=d.t,x=d.l,k=q(h,15),M=k.t,S=k.l,A=Z(g),D=A.c,C=A.n,T=Z(M),I=T.c,U=T.n,E=new r(19),$=0;$<D.length;++$)++E[31&D[$]];for($=0;$<I.length;++$)++E[31&I[$]];for(var L=q(E,7),B=L.t,H=L.l,N=19;N>4&&!B[s[N-1]];--N);var P,V,Y,J,K=p+5<<3,Q=j(u,m)+j(h,b)+f,R=j(u,g)+j(h,M)+f+14+3*N+j(E,B)+2*E[16]+3*E[17]+7*E[18];if(l>=0&&K<=Q&&K<=R)return G(n,v,t.subarray(l,l+p));if(O(n,v,1+(R<Q)),v+=2,R<Q){P=y(g,x,0),V=g,Y=y(M,S,0),J=M;var W=y(B,H,0);for(O(n,v,C-257),O(n,v+5,U-1),O(n,v+10,N-4),v+=14,$=0;$<N;++$)O(n,v+3*$,B[s[$]]);v+=3*N;for(var X=[D,I],_=0;_<2;++_){var tt=X[_];for($=0;$<tt.length;++$)O(n,v,W[rt=31&tt[$]]),v+=B[rt],rt>15&&(O(n,v,tt[$]>>5&127),v+=tt[$]>>12)}}else P=w,V=m,Y=z,J=b;for($=0;$<c;++$){var nt=a[$];if(nt>255){var rt;F(n,v,P[257+(rt=nt>>18&31)]),v+=V[rt+257],rt>7&&(O(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;F(n,v,Y[et]),v+=J[et],et>3&&(F(n,v,nt>>5&8191),v+=o[et])}else F(n,v,P[nt]),v+=V[nt]}return F(n,v,P[256]),v+V[256]},L=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),B=new n(0),H=function(t,s,a,u,h,c){var l=null==c.z?t.length:c.z,v=new n(u+l+5*(1+Math.ceil(l/7e3))+h),d=v.subarray(u,v.length-h),g=c.l,y=7&(c.r||0),m=c.w||0;if(s){y&&(d[0]=c.r>>3);for(var b=L[s-1],w=b>>13,x=8191&b,z=(1<<a)-1,k=c.p||new r(32768),M=c.h||new r(z+1),S=Math.ceil(a/3),A=2*S,T=function(n){return(t[n]^t[n+1]<<S^t[n+2]<<A)&z},I=new e(25e3),U=new r(288),O=new r(32),F=0,q=0,E=c.i||0,Z=0,j=m;E+2<l;++E){var B=T(E),H=32767&E,N=M[B];if(k[H]=N,M[B]=H,m<=E){var P=l-E;if((F>7e3||Z>24576)&&(P>423||!g)){y=$(t,d,0,I,U,O,q,Z,j,E-j,y),Z=F=q=0,j=E;for(var V=0;V<286;++V)U[V]=0;for(V=0;V<30;++V)O[V]=0}var Y=2,J=0,K=x,Q=H-N&32767;if(P>2&&B==T(E-Q))for(var R=Math.min(w,P)-1,W=Math.min(32767,E),X=Math.min(258,P);Q<=W&&--K&&H!=N;){if(t[E+Y]==t[E+Y-Q]){for(var _=0;_<X&&t[E+_]==t[E+_-Q];++_);if(_>Y){if(Y=_,J=Q,_>R)break;var tt=Math.min(Q,_-2),nt=0;for(V=0;V<tt;++V){var rt=E-Q+V&32767,et=rt-k[rt]&32767;et>nt&&(nt=et,N=rt)}}}Q+=(H=N)-(N=k[H])&32767}if(J){I[Z++]=268435456|f[Y]<<18|p[J];var it=31&f[Y],ot=31&p[J];q+=i[it]+o[ot],++U[257+it],++O[ot],m=E+Y,++F}else I[Z++]=t[E],++U[t[E]]}}for(E=Math.max(E,m);E<l;++E)I[Z++]=t[E],++U[t[E]];y=$(t,d,g,I,U,O,q,Z,j,E-j,y),g||(c.r=7&y|d[y/8|0]<<3,y-=7,c.h=M,c.p=k,c.i=E)}else{var st=Math.max(l,m+g);for(E=m;E<st;E+=65535){var at=E+65535;at>=l&&(d[y/8|0]=g,at=l),y=G(d,y+1,t.subarray(E,at))}c.i=l}return C(v,0,u+D(y)+h)},N=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),P=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=N[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},V=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},Y=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return H(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},J=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},K=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var c in n+=h,a.prototype)n+=";"+u+".prototype."+c+"="+a.prototype[c];else n+=h}else r[u]=a}return n},Q=[],R=function(n,r,e,i,o){if(!Q[i]){for(var s="",a={},u=0;u<n.length;++u)s=K(n[u],s,a);Q[i]={c:s,e:a}}var h=J({},Q[i].e);return(0,t.default)(Q[i].c+";$x$="+e+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];"+r+"}",i,h,o)},W=function(){return[n,r,e,i,o,s,h,l,x,k,v,T,y,M,S,A,D,C,I,U,At,et,it]},X=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,L,B,y,O,F,q,E,Z,j,G,$,D,C,H,Y,zt,et]},_=function(){return[lt,dt,ft,P,N]},tt=function(){return[pt,vt]},nt=function(){return[gt,ft,V]},rt=function(){return[yt]},et=function(t){return postMessage(t,[t.buffer])},it=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},ot=function(t,n,r,e,i,o){var s=R(r,"onmessage=$x$",e,i,function(t,n){s.terminate(),o(t,n)});return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},st=function(t,n,r,e,i,o,s){var a=0,u=R(t,"var s;onmessage=function(e){var m=e.data;Array.isArray(m)?m[0]?(s.push(m[0],m[1]),postMessage([m[0].length])):s.flush(m[1]):(s=$x$(m)).ondata=function(d,f){postMessage([d,f],[d.buffer])}}",e,i,function(t,r){n.ondata||I(5),t?(u.terminate(),n.ondata(t,null,null)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0]),3!=a||n.queuedSize||u.terminate()):(r[1]&&(a|=2),n.ondata(t,r[0],r[1])):s(r)});u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,null),n.queuedSize+=t.length,r&&(a|=1),u.postMessage([t,r],"[object ArrayBuffer]"==Object.prototype.toString.call(t.buffer)?[t.buffer]:[])},n.terminate=function(){u.terminate()},o&&(n.flush=function(t){u.postMessage([0,t])})},at=function(t,n){return t[n]|t[n+1]<<8},ut=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},ht=function(t,n){return ut(t,n)+4294967296*ut(t,n+4)},ft=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},ct=function(t,n,r){for(;r;++n)r-=t[n]=r%256,r/=256},lt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ft(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},pt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},vt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},dt=function(t){return 10+(t.filename?t.filename.length+1:0)},gt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=V();i.p(n.dictionary),ft(t,2,i.d())}},yt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function mt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var bt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,z:0},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e),this.s.z=this.s.w=e.length}}return t.prototype.p=function(t,n){this.ondata(Y(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2),r&&(this.s=this.o={l:1},this.b=B)},t.prototype.flush=function(t){if(this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2,t){var r=new n(6);r[0]=this.s.r>>3;var e=G(r,1+(7&this.s.r),B);this.s.r=0,this.ondata(r.subarray(0,e>>3),!1)}},t}();_e.Deflate=bt;var wt=function(){return function(t,n){st([X,function(){return[bt]}],this,mt.call(this,t,n),function(t){return new bt(t)},6,1)}}();function xt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),ot(t,n,[X],function(t){return et(zt(t.data[0],t.data[1]))},0,r)}function zt(t,n){return Y(t,n||{},0,0)}_e.AsyncDeflate=wt;var kt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var r=this.s.b,e=U(this.p,this.s,this.o);if(this.ondata(C(e,r,this.s.b),this.d),this.o=new n(e.buffer,e.byteOffset),this.s.b>262144){var i=this.o.subarray(this.s.b-32768,this.s.b);this.o.length>1048575&&(this.o=new n(524288)),this.o.set(i),this.s.b=32768}this.p=C(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=kt;var Mt=function(){return function(t,n){st([W,function(){return[kt]}],this,mt.call(this,t,n),function(t){return new kt(t)},7,0)}}();function St(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),ot(t,n,[W],function(t){return et(At(t.data[0],it(t.data[1])))},1,r)}function At(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=Mt;var Dt=function(){function t(t,n){this.c=P(),this.l=0,this.v=1,bt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,bt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=Y(t,this.o,this.v&&dt(this.o),n&&8,this.s);this.v&&(lt(r,this.o),this.v=0),n&&(ft(r,r.length-8,this.c.d()),ft(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(t){bt.prototype.flush.call(this,t)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){st([X,_,function(){return[bt,Dt]}],this,mt.call(this,t,n),function(t){return new Dt(t)},8,1)}}();function Tt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),ot(t,n,[X,_,function(){return[It]}],function(t){return et(It(t.data[0],t.data[1]))},2,r)}function It(t,n){n||(n={});var r=P(),e=t.length;r.p(t);var i=Y(t,n,dt(n),8),o=i.length;return lt(i,n),ft(i,o-8,r.d()),ft(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct;var Ut=function(){function t(t,n){this.v=1,this.r=0,kt.call(this,t,n)}return t.prototype.push=function(t,r){for(;;){if(kt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?pt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}if(kt.prototype.c.call(this,0),!this.s.f||this.s.l)break;this.v=D(this.s.p)+9,this.s={i:0},this.o=new n(0),t=new n(0)}r&&kt.prototype.c.call(this,r)},t}();_e.Gunzip=Ut;var Ot=function(){return function(t,n){var r=this;st([W,tt,function(){return[kt,Ut]}],this,mt.call(this,t,n),function(t){var n=new Ut(t);return n.onmember=function(t){return postMessage(t)},n},9,0,function(t){return r.onmember&&r.onmember(t)})}}();function Ft(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),ot(t,n,[W,tt,function(){return[qt]}],function(t){return et(qt(t.data[0],t.data[1]))},3,r)}function qt(t,r){var e=pt(t),i=t.length-e-8,o=vt(t);return(i<0||o>1032*i)&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(o),r&&r.dictionary)}_e.AsyncGunzip=Ot;var Et=function(){function t(t,n){this.c=V(),this.v=1,bt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),bt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=Y(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(gt(r,this.o),this.v=0),n&&ft(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(t){bt.prototype.flush.call(this,t)},t}();_e.Zlib=Et;var Zt=function(){return function(t,n){st([X,nt,function(){return[bt,Et]}],this,mt.call(this,t,n),function(t){return new Et(t)},10,1)}}();function jt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),ot(t,n,[X,nt,function(){return[Gt]}],function(t){return et(Gt(t.data[0],t.data[1]))},4,r)}function Gt(t,n){n||(n={});var r=V();r.p(t);var e=Y(t,n,n.dictionary?6:2,4);return gt(e,n),ft(e,e.length-4,r.d()),e}_e.AsyncZlib=Zt;var $t=function(){function t(t,n){kt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(kt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(yt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),kt.prototype.c.call(this,n)},t}();_e.Unzlib=$t;var Lt=function(){return function(t,n){st([W,rt,function(){return[kt,$t]}],this,mt.call(this,t,n),function(t){return new $t(t)},11,0)}}();function Bt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),ot(t,n,[W,rt,function(){return[Ht]}],function(t){return et(Ht(t.data[0],it(t.data[1])))},5,r)}function Ht(t,n){return U(t.subarray(yt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Lt;var Nt=function(){function t(t,n){this.o=mt.call(this,t,n)||{},this.G=Ut,this.I=kt,this.Z=$t}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length),this.p=e}else this.p=t;(this.p.length>2||r)&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Nt;var Pt=function(){function t(t,n){Nt.call(this,t,n),this.queuedSize=0,this.G=Ot,this.I=Mt,this.Z=Lt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Nt.prototype.push.call(this,t,n)},t}();function Vt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Ft(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?St(t,n,r):Bt(t,n,r)}function Yt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n):Ht(t,n)}_e.AsyncDecompress=Pt;var Jt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=J(i,s[1]),s=s[0]),ArrayBuffer.isView(s)?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Jt(s,a,e,i))}},Kt="undefined"!=typeof TextEncoder&&new TextEncoder,Qt="undefined"!=typeof TextDecoder&&new TextDecoder,Rt=0;try{Qt.decode(B,{stream:!0}),Rt=1}catch(t){}var Wt=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:C(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},Xt=function(){function t(t){this.ondata=t,Rt?this.t=new TextDecoder:this.p=B}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=Wt(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=Xt;var _t=function(){function t(t){this.ondata=t,this.p=""}return t.prototype.push=function(t,n){if(this.ondata||I(5),this.d&&I(4),(t=this.p+t)&&!n){var r=t.length-(55296==(64512&t.charCodeAt(t.length-1)));this.p=t.slice(r),t=t.slice(0,r)}this.ondata(tn(t),this.d=n||!1)},t}();function tn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Kt)return Kt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+((1023&f)<<10)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return C(s,0,a)}function nn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Qt)return Qt.decode(t);var i=Wt(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=_t;var rn=function(t){return 1==t?3:t<6?2:9==t?1:0},en=function(t,n){return n+30+at(t,n+26)+at(t,n+28)},on=function(t,n,r){return n?nn(t):r?r(t):nn(t,!0)},sn=function(t){return new Date(1980+(t>>25),(t>>21&15)-1,t>>16&31,t>>11&31,t>>5&63,(31&t)<<1)},an=function(t,n,r){var e=at(t,n+28),i=at(t,n+30),o=on(t.subarray(n+46,n+46+e),2048&at(t,n+8),r),s=n+46+e,a=un(t,s,i,ut(t,n+20),ut(t,n+24),ut(t,n+42)),u=a[0],h=a[1],f=a[2];return[at(t,n+10),sn(ut(t,n+12)),u,h,o,s+i+at(t,n+32),ut(t,n+38),f]},un=function(t,n,r,e,i,o){var s=4294967295==e,a=4294967295==i,u=4294967295==o,h=n+r;if(s+a+u)for(;n+4<h;n+=4+at(t,n+2))if(1==at(t,n))return[s?ht(t,n+4+8*a):e,a?ht(t,n+4):i,u?ht(t,n+4+8*(a+s)):o,1];return[e,i,o,0]},hn=function(t){var n=0;if(t)for(var r in t)n+=t[r].length+4;return n>65535&&I(9),n},fn=function(t,n,r){return Math.max(t,n,r)>4294967295?r<0?20:28:0},cn=function(t,r,e,i,o,s,a,u){var h=i.length,f=u&&u.length,c=e.extra,l=e.size;c&&c[1]&&I(9),ft(t,r,a>=0?33639248:67324752),r+=4,a>=0&&(t[r++]=20,t[r++]=e.os),t[r]=20,r+=2,t[r++]=e.flag<<1|(s<0&&8),t[r++]=o&&8,t[r++]=e.compression,t[r++]=e.compression>>8;var p=new Date(null==e.mtime?Date.now():e.mtime),v=p.getFullYear()-1980;if((v<0||v>119)&&I(10),ft(t,r,v<<25|p.getMonth()+1<<21|p.getDate()<<16|p.getHours()<<11|p.getMinutes()<<5|p.getSeconds()>>1),r+=4,s>=0){var d=fn(l,s,a);if(d){var g=new n(d-4);c=J(c||{},{1:g}),ct(g,0,l),ct(g,8,s),a>=0&&(ct(g,16,a),a=4294967295),l=s=4294967295}ft(t,r,e.crc),ft(t,r+4,s),ft(t,r+8,l)}for(var y in ft(t,r+12,h),ft(t,r+14,hn(c)),r+=16,a>=0&&(ft(t,r,f),ft(t,r+6,e.attrs),ft(t,r+10,a),r+=14),t.set(i,r),r+=h,c){var m=c[y],b=m.length;ft(t,r,+y),ft(t,r+2,b),t.set(m,r+4),r+=4+b}return f&&(t.set(u,r),r+=f),r},ln=function(t,n){return t>65535||n>4294967295?98:22},pn=function(t,n,r,e,i,o){(e>65535||o>4294967295)&&(ft(t,n,101075792),t[n+4]=44,t[n+12]=t[n+14]=45,ct(t,n+24,e),ct(t,n+32,e),ct(t,n+40,i),ct(t,n+48,o),ft(t,n+56,117853008),ct(t,n+64,n+r),t[n+72]=1,e=65535,i=o=4294967295,n+=76),ft(t,n,101010256),ft(t,n+8,e),ft(t,n+10,e),ft(t,n+12,i),ft(t,n+16,o)},vn=function(){function t(t){this.filename=t,this.c=P(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=vn;var dn=function(){function t(t,n){var r=this;n||(n={}),vn.call(this,t),this.d=new bt(n,function(t,n){r.ondata(null,t,n)}),this.compression=8,this.flag=rn(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,null)}},t.prototype.push=function(t,n){vn.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=dn;var gn=function(){function t(t,n){var r=this;n||(n={}),vn.call(this,t),this.d=new wt(n,function(t,n,e){r.ondata(t,n,e)}),this.compression=8,this.flag=rn(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){vn.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=gn;var yn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;this.ondata||I(5);try{2&this.d&&I(4+8*(1&this.d));var e=tn(t.filename),i=e.length,o=t.comment,s=o&&tn(o),a=s?s.length:0,u=i!=t.filename.length||s&&o.length!=a,h=i+hn(t.extra)+30;i>65535&&I(11),a>65535&&I(15);var f=new n(h);cn(f,0,t,e,u,-1,-1);var c=[f],l=function(){for(var t=0,n=c;t<n.length;t++)r.ondata(null,n[t],!1);c=[]},p=this.d;this.d=0;var v=this.u.length,d=J(t,{f:e,u:u,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),p){var t=r.u[v+1];t?Mn(t.r):r.d=1}p=1}}),g=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(g+=i.length,c.push(i),o){var s=Math.max(g,t.size)>4294967295,a=new n(s?24:16);ft(a,0,134695760),ft(a,4,t.crc),ct(a,8,g),ct(a,s?16:12,t.size),c.push(a),d.c=g,d.b=h+g+a.length,d.crc=t.crc,d.size=t.size,p&&d.r(),p=1}else p&&l()},this.u.push(d)}catch(t){this.ondata(t,null,null)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,null):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=0,s=this.u;o<s.length;o++)e+=46+(f=s[o]).f.length+hn(f.extra)+fn(f.size,f.c,i)+(f.o?f.o.length:0),i+=f.b;for(var a=new n(e+ln(this.u.length,i)),u=0,h=this.u;u<h.length;u++){var f;t=cn(a,t,f=h[u],f.f,f.u,f.c,r,f.o),r+=f.b}pn(a,t,i,this.u.length,e,r),this.ondata(null,a,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function mn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=Object.create(null);Jt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),c=[],l=function(){for(var t=0;t<c.length;++t)c[t]()},p=function(t,n){Mn(function(){e(t,n)})};Mn(function(){p=e});var v=function(){for(var t=new n(u+ln(h,a)),r=a,e=u-a,i=0;i<h;++i){var o=f[i];try{t.set(o.c,cn(t,o.o,o,o.f,o.u,o.c.length,-1)),a=cn(t,a,o,o.f,o.u,o.c.length,o.o,o.m)}catch(t){return p(t,null)}}pn(t,a,0,f.length,e,r),p(null,t)};s||v();for(var d,g=function(t){var n=o[t],r=i[n],e=r[0],g=r[1],y=P(),m=e.length;y.p(e);var b,w=tn(n),x=w.length,z=g.comment,k=z&&tn(z),M=k?k.length:0,S=0==g.level?0:8,A=function(r,e){if(r)t=h,l(),p(r,null);else{var i=e.length;f[t]=J(g,{size:m,crc:y.d(),c:e,f:w,m:k,u:x!=n.length||k&&z.length!=M,o:a,compression:S});var o=30+x+b+fn(m,i,-1)+i;u+=o+46+x+b+fn(m,i,a)+M,a+=o,--s||v()}};try{b=hn(g.extra),x>65535&&I(11),M>65535&&I(15),S?m<16e4?Mn(function(){try{A(null,zt(e,g))}catch(t){A(t,null)}}):c.push(xt(e,g,A)):A(null,e)}catch(t){A(t,null)}d=t},y=0;y<h;++y)g(y),y=d;return l}function bn(t,r){r||(r={});var e=Object.create(null),i=[];Jt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],c=0==f.level?0:8,l=(S=tn(a)).length,p=f.comment,v=p&&tn(p),d=v?v.length:0,g=hn(f.extra);l>65535&&I(11),d>65535&&I(15);var y=c?zt(h,f):h,m=y.length,b=P();b.p(h),i.push(J(f,{size:h.length,crc:b.d(),c:y,f:S,m:v,u:l!=a.length||v&&p.length!=d,o:o,compression:c}));var w=30+l+g+fn(h.length,m,-1)+m;s+=w+46+l+g+fn(h.length,m,o)+d,o+=w}for(var x=new n(s+ln(i.length,o)),z=o,k=s-o,M=0;M<i.length;++M){var S;x.set((S=i[M]).c,cn(x,S.o,S,S.f,S.u,S.c.length,-1)),o=cn(x,o,S,S.f,S.u,S.c.length,S.o,S.m)}return pn(x,o,0,i.length,k,z),x}_e.Zip=yn;var wn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=wn;var xn=function(){function t(){var t=this;this.i=new kt(function(n,r){t.ondata(null,n,r)})}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,null)}},t.compression=8,t}();_e.UnzipInflate=xn;var zn=function(){function t(t,n){var r=this;n<32e4?this.i=new kt(function(t,n){r.ondata(null,t,n)}):(this.i=new Mt(function(t,n,e){r.ondata(t,n,e)}),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=C(t,0));try{this.i.push(t,n)}catch(t){this.ondata(t,null,null)}},t.compression=8,t}();_e.AsyncUnzipInflate=zn;var kn=function(){function t(t){this.onfile=t,this.k=[[]],this.o={0:wn},this.c=0,this.p=B}return t.prototype.push=function(t,r){var e=this;for(this.onfile||I(5),this.p||I(4);;)if(this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),!(t=t.subarray(i)).length)break}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,c=this.c,l=c&&this.d,p=function(){var t=ut(h,a);if(67324752==t){s=1,u=a,v.d=null,v.c=0;var n=at(h,a+6),r=at(h,a+8),i=2048&n,o=8&n,l=at(h,a+26),p=at(h,a+28);if(f>a+30+l+p){var d=[];v.k[1]=v.k[0],v.k[0]=d,s=2;var g,y=sn(ut(h,a+10)),m=ut(h,a+18),b=ut(h,a+22),w=on(h.subarray(a+30,a+=30+l),i,v.filenameDecoder),x=un(h,a,p,m,b,0),z=x[0],k=x[1];o&&(z=-1-x[3]),a+=p,v.c=z;var M={name:w,compression:r,mtime:y,start:function(){if(M.ondata||I(5),z){var t=e.o[r];t||M.ondata(I(14,"unknown compression type "+r,1),null,null),(g=z<0?new t(w):new t(w,z,k)).ondata=function(t,n,r){M.ondata(t,n,r)};for(var n=0,i=d;n<i.length;n++)g.push(i[n],!1);e.k[0]==d&&e.c?e.d=g:g.push(B,!0)}else M.ondata(null,B,!0)},terminate:function(){g&&g.terminate&&g.terminate()}};z>=0&&(M.size=z,M.originalSize=k),v.onfile(M)}return"break"}if(c){if(134695760==t)return u=a+=12+(-2==c&&8),s=3,v.c=0,"break";if(33639248==t)return u=a,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=B,c<0){var d=h.subarray(0,s?u-12-(-2==c&&8)-(134695760==ut(h,u-16)&&4):a);l?l.push(d,!!s):this.k[+(2==s)].push(d)}if(t=h.subarray(a),s<2){this.p=t;break}}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=kn;var Mn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function Sn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s=Object.create(null),a=function(t,n){Mn(function(){e(t,n)})};Mn(function(){a=e});for(var u=t.length,h=u-22;101010256!=ut(t,h);--h)if(h<0||u-h>65558)return a(I(13,0,1),null),o;var f=at(t,h+8),c=ut(t,h+16);if(117853008==ut(t,h-20)){var l=ht(t,h-12);101075792==ut(t,l)&&(f=ut(t,l+32),c=ht(t,l+48))}if(f)for(var p,v=f,d=r&&r.filter,g=r&&r.filenameDecoder,y=function(r){var e,h=function(t,n){t?(r=v,o(),a(t,null)):(n&&(s[e]=n),--f||a(null,s))};try{var l=an(t,c,g),y=l[0],m=l[1],b=l[2],w=l[3],x=l[4],z=l[5],k=l[6],M=en(t,l[7]);e=x,((c=z)>u||M+b>u||8==y&&w>1032*b)&&I(13),!d||d({name:e,compression:y,mtime:m,attrs:k,size:b,originalSize:w})?y?8==y?w<524288||b>.8*w?Mn(function(){try{h(null,At(t.subarray(M,M+b),{out:new n(w)}))}catch(t){h(t,null)}}):i.push(St(C(t,M,M+b),{size:w,consume:!0},h)):I(14,"unknown compression type "+y):h(null,C(t,M,M+b)):h(null,null)}catch(t){h(t,null)}p=r},m=0;m<v;++m)y(m),m=p;else a(null,s);return o}function An(t,r){for(var e=Object.create(null),i=t.length,o=i-22;101010256!=ut(t,o);--o)(o<0||i-o>65558)&&I(13);var s=at(t,o+8),a=ut(t,o+16);if(117853008==ut(t,o-20)){var u=ht(t,o-12);101075792==ut(t,u)&&(s=ut(t,u+32),a=ht(t,u+48))}if(!s)return e;for(var h=r&&r.filter,f=r&&r.filenameDecoder,c=0;c<s;++c){var l=an(t,a,f),p=l[0],v=l[1],d=l[2],g=l[3],y=l[4],m=l[5],b=l[6],w=en(t,l[7]);((a=m)>i||w+d>i||8==p&&g>1032*d)&&I(13),h&&!h({name:y,compression:p,mtime:v,attrs:b,size:d,originalSize:g})||(p?8==p?e[y]=At(t.subarray(w,w+d),{out:new n(g)}):I(14,"unknown compression type "+p):e[y]=C(t,w,w+d))}return e}return _e});
+</script>
+<script>
+const FFLATE_VERSION = '0.8.4';
+const KNOWN_VEC=new Set(["activate_air_filtration", "additional_cooling_fan_speed", "additional_fan_full_speed_layer", "ams_nozzle_idx", "bed_exclude_area", "bed_heat_soak_area", "bridge_speed", "chamber_temperatures", "circle_compensation_speed", "close_additional_fan_first_x_layers", "close_fan_the_first_x_layers", "close_optional_fan_first_x_layers", "complete_print_exhaust_fan_speed", "cool_plate_temp", "cool_plate_temp_initial_layer", "cooling_perimeter_transition_distance", "cooling_slowdown_logic", "counter_coef_1", "counter_coef_2", "counter_coef_3", "counter_limit_max", "counter_limit_min", "default_acceleration", "default_filament_colour", "default_filament_profile", "default_nozzle_volume_type", "deretraction_speed", "diameter_limit", "different_settings_to_system", "during_print_exhaust_fan_speed", "effect_plate_temp", "effect_plate_temp_initial_layer", "enable_height_slowdown", "enable_overhang_bridge_fan", "enable_overhang_speed", "enable_pressure_advance", "eng_plate_temp", "eng_plate_temp_initial_layer", "extruder_ams_count", "extruder_colour", "extruder_max_nozzle_count", "extruder_nozzle_count", "extruder_nozzle_diameter", "extruder_nozzle_slot", "extruder_nozzle_stats", "extruder_nozzle_stats_new", "extruder_nozzle_volume_type", "extruder_offset", "extruder_printable_area", "extruder_printable_height", "extruder_type", "extruder_variant_list", "fan_cooling_layer_time", "fan_max_speed", "fan_min_speed", "filament_adaptive_volumetric_speed", "filament_adhesiveness_category", "filament_bridge_speed", "filament_change_length", "filament_change_length_nc", "filament_colour", "filament_colour_type", "filament_cooling_before_tower", "filament_cost", "filament_density", "filament_deretraction_speed", "filament_dev_ams_drying_ams_limitations", "filament_dev_ams_drying_heat_distortion_temperature", "filament_dev_ams_drying_temperature", "filament_dev_ams_drying_time", "filament_dev_chamber_drying_bed_temperature", "filament_dev_chamber_drying_time", "filament_dev_drying_cooling_temperature", "filament_dev_drying_softening_temperature", "filament_diameter", "filament_diameter_map", "filament_enable_overhang_speed", "filament_end_gcode", "filament_extruder_compatibility", "filament_extruder_variant", "filament_flow_ratio", "filament_flush_temp", "filament_flush_temp_fast", "filament_flush_volumetric_speed", "filament_idle_travel_cooling_enabled", "filament_ids", "filament_is_mixed", "filament_is_support", "filament_long_retractions_when_cut", "filament_map", "filament_max_volumetric_speed", "filament_metal_stickiness", "filament_minimal_purge_on_wipe_tower", "filament_mixed_components", "filament_mixed_gradient", "filament_mixed_gradient_curve", "filament_mixed_gradient_per_part", "filament_mixed_gradient_range", "filament_mixed_sublayer_ratios", "filament_multi_colour", "filament_nozzle_map", "filament_overhang_1_4_speed", "filament_overhang_2_4_speed", "filament_overhang_3_4_speed", "filament_overhang_4_4_speed", "filament_overhang_totally_speed", "filament_pre_cooling_temperature", "filament_pre_cooling_temperature_nc", "filament_pre_heating_enabled", "filament_preheat_temperature_delta", "filament_prime_tower_speed_factor_curve", "filament_prime_volume", "filament_prime_volume_nc", "filament_printable", "filament_ramming_travel_time", "filament_ramming_travel_time_nc", "filament_ramming_volumetric_speed", "filament_ramming_volumetric_speed_nc", "filament_retract_before_wipe", "filament_retract_length_nc", "filament_retract_length_toolchange", "filament_retract_restart_extra", "filament_retract_restart_extra_toolchange", "filament_retract_when_changing_layer", "filament_retraction_distances_when_cut", "filament_retraction_length", "filament_retraction_minimum_travel", "filament_retraction_speed", "filament_scarf_gap", "filament_scarf_height", "filament_scarf_length", "filament_scarf_seam_type", "filament_self_index", "filament_settings_id", "filament_shrink", "filament_soluble", "filament_start_gcode", "filament_tower_interface_pre_extrusion_dist", "filament_tower_interface_pre_extrusion_length", "filament_tower_interface_print_temp", "filament_tower_interface_purge_volume", "filament_tower_ironing_area", "filament_type", "filament_velocity_adaptation_factor", "filament_vendor", "filament_volume_map", "filament_wipe", "filament_wipe_distance", "filament_z_hop", "filament_z_hop_types", "fins_extrude_safe_temp", "first_layer_print_sequence", "first_x_layer_fan_speed", "first_x_layer_optional_fan_speed", "first_x_layer_part_fan_speed", "flush_multiplier", "flush_multiplier_fast", "flush_volumes_matrix", "flush_volumes_vector", "full_fan_speed_layer", "gap_infill_speed", "grab_length", "head_wrap_detect_zone", "hole_coef_1", "hole_coef_2", "hole_coef_3", "hole_limit_max", "hole_limit_min", "hot_plate_temp", "hot_plate_temp_initial_layer", "hotend_cooling_rate", "hotend_cooling_rate_on_rack", "hotend_heating_rate", "impact_strength_z", "initial_layer_acceleration", "initial_layer_infill_speed", "initial_layer_speed", "initial_layer_travel_acceleration", "inner_wall_acceleration", "inner_wall_speed", "internal_solid_infill_speed", "ironing_fan_speed", "long_retractions_when_cut", "long_retractions_when_ec", "machine_max_acceleration_e", "machine_max_acceleration_extruding", "machine_max_acceleration_retracting", "machine_max_acceleration_travel", "machine_max_acceleration_x", "machine_max_acceleration_y", "machine_max_acceleration_z", "machine_max_jerk_e", "machine_max_jerk_x", "machine_max_jerk_y", "machine_max_jerk_z", "machine_max_speed_e", "machine_max_speed_x", "machine_max_speed_y", "machine_max_speed_z", "machine_min_extruding_rate", "machine_min_travel_rate", "max_layer_height", "min_layer_height", "min_temperature_when_ec", "no_slow_down_for_cooling_on_outwalls", "nozzle_diameter", "nozzle_flush_dataset", "nozzle_temperature", "nozzle_temperature_initial_layer", "nozzle_temperature_range_high", "nozzle_temperature_range_low", "nozzle_volume", "nozzle_volume_type", "optional_cooling_fan_speed", "optional_fan_full_speed_layer", "other_layers_print_sequence", "outer_wall_acceleration", "outer_wall_speed", "overhang_1_4_speed", "overhang_2_4_speed", "overhang_3_4_speed", "overhang_4_4_speed", "overhang_fan_speed", "overhang_fan_threshold", "overhang_threshold_participating_cooling", "overhang_totally_speed", "override_process_overhang_speed", "physical_extruder_map", "post_process", "pre_start_fan_time", "pressure_advance", "print_compatible_printers", "print_extruder_id", "print_extruder_variant", "printable_area", "printer_extruder_id", "printer_extruder_variant", "reduce_fan_stop_start_freq", "required_nozzle_HRC", "retract_before_wipe", "retract_length_toolchange", "retract_lift_above", "retract_lift_below", "retract_restart_extra", "retract_restart_extra_toolchange", "retract_when_changing_layer", "retraction_distances_when_cut", "retraction_distances_when_ec", "retraction_length", "retraction_minimum_travel", "retraction_speed", "slow_down_for_layer_cooling", "slow_down_layer_time", "slow_down_min_speed", "slowdown_end_acc", "slowdown_end_height", "slowdown_end_speed", "slowdown_start_acc", "slowdown_start_height", "slowdown_start_speed", "small_perimeter_speed", "small_perimeter_threshold", "sparse_infill_acceleration", "sparse_infill_speed", "start_end_points", "supertack_plate_temp", "supertack_plate_temp_initial_layer", "support_interface_speed", "support_speed", "temperature_vitrification", "textured_plate_temp", "textured_plate_temp_initial_layer", "thumbnail_size", "top_solid_infill_flow_ratio", "top_surface_acceleration", "top_surface_speed", "travel_acceleration", "travel_short_distance_acceleration", "travel_speed", "travel_speed_z", "upward_compatible_machine", "vertical_shell_speed", "volumetric_speed_coefficients", "wipe", "wipe_distance", "wipe_tower_x", "wipe_tower_y", "wrapping_exclude_area", "z_hop", "z_hop_types"]);
+const KNOWN_SCALAR=new Set(["accel_to_decel_enable", "accel_to_decel_factor", "alternate_extra_wall", "ams_filament_load_time_ams", "ams_filament_load_time_ams_lite", "ams_filament_load_time_n3f_s", "ams_filament_unload_time_ams", "ams_filament_unload_time_ams_lite", "ams_filament_unload_time_n3f_s", "apply_scarf_seam_on_circles", "aux_fan_independent_control", "aux_fan_standard_side", "auxiliary_fan", "avoid_crossing_wall_includes_support", "bed_custom_model", "bed_custom_texture", "bed_temperature_formula", "before_layer_change_gcode", "best_object_pos", "bottom_color_penetration_layers", "bottom_shell_layers", "bottom_shell_thickness", "bottom_surface_density", "bottom_surface_pattern", "bridge_angle", "bridge_flow", "bridge_no_support", "brim_object_gap", "brim_type", "brim_width", "change_filament_gcode", "circle_compensation_manual_offset", "conformal_hub_radius", "conformal_infill", "conformal_link_flip_layers", "conformal_link_keep_layers", "conformal_pole", "conformal_ray_count", "conformal_stagger", "cooling_filter_enabled", "counterbore_hole_bridging", "cross_part_color_penetration", "curr_bed_type", "default_ams_type", "default_jerk", "default_print_profile", "default_wipe_tower_pos", "detect_floating_vertical_shell", "detect_narrow_internal_solid_infill", "detect_overhang_wall", "detect_thin_wall", "draft_shield", "elefant_foot_compensation", "embedding_wall_into_infill", "enable_arc_fitting", "enable_circle_compensation", "enable_filament_dynamic_map", "enable_long_retraction_when_cut", "enable_mixed_color_sublayer", "enable_order_independent_overlap_carving", "enable_pre_heating", "enable_prime_tower", "enable_support", "enable_support_ironing", "enable_tower_interface_features", "enable_wrapping_detection", "enforce_support_layers", "ensure_vertical_shell_thickness", "exclude_object", "extruder_clearance_dist_to_rod", "extruder_clearance_height_to_lid", "extruder_clearance_height_to_rod", "extruder_clearance_max_radius", "fan_direction", "farthest_point_timelapse", "filament_map_mode", "filament_notes", "filename_format", "fill_multiline", "filter_out_gap_fill", "flush_into_infill", "flush_into_objects", "flush_into_support", "from", "fuzzy_skin", "fuzzy_skin_first_layer", "fuzzy_skin_mode", "fuzzy_skin_noise_type", "fuzzy_skin_octaves", "fuzzy_skin_persistence", "fuzzy_skin_point_distance", "fuzzy_skin_scale", "fuzzy_skin_thickness", "gcode_add_line_number", "gcode_flavor", "group_algo_with_time", "handle_hotend_as_extruder", "has_filament_switcher", "has_scarf_joint_seam", "host_type", "independent_support_layer_height", "infill_combination", "infill_direction", "infill_instead_top_bottom_surfaces", "infill_jerk", "infill_lock_depth", "infill_rotate_step", "infill_shift_step", "infill_wall_overlap", "initial_layer_flow_ratio", "initial_layer_infill_line_width", "initial_layer_jerk", "initial_layer_line_width", "initial_layer_print_height", "inner_wall_jerk", "inner_wall_line_width", "interface_shells", "interlocking_beam", "interlocking_beam_layer_count", "interlocking_beam_width", "interlocking_boundary_avoidance", "interlocking_depth", "interlocking_orientation", "internal_bridge_support_thickness", "internal_solid_infill_line_width", "internal_solid_infill_pattern", "ironing_direction", "ironing_flow", "ironing_inset", "ironing_pattern", "ironing_spacing", "ironing_speed", "ironing_type", "is_infill_first", "layer_change_gcode", "layer_height", "line_width", "locked_skeleton_infill_pattern", "locked_skin_infill_pattern", "machine_bed_mass_Y", "machine_end_gcode", "machine_hotend_change_time", "machine_load_filament_time", "machine_max_force_Y", "machine_max_printed_mass", "machine_pause_gcode", "machine_prepare_compensation_time", "machine_start_gcode", "machine_switch_extruder_time", "machine_unload_filament_time", "master_extruder_id", "max_bridge_length", "max_travel_detour_distance", "min_bead_width", "min_feature_size", "minimum_sparse_infill_area", "mmu_segmented_region_interlocking_depth", "mmu_segmented_region_max_width", "modifier_ignore_infill", "monotonic_travel_into_wall", "multi_nozzle_diameter_mode", "name", "nozzle_height", "only_one_wall_first_layer", "ooze_prevention", "other_layers_print_sequence_nums", "outer_wall_jerk", "outer_wall_line_width", "override_filament_scarf_seam_setting", "periodic_modifier", "periodic_modifier_apply_layers", "periodic_modifier_skip_layers", "precise_outer_wall", "precise_z_height", "prime_tower_acceleration", "prime_tower_brim_width", "prime_tower_enable_framework", "prime_tower_extra_rib_length", "prime_tower_feedrate_factor", "prime_tower_fillet_wall", "prime_tower_flat_ironing", "prime_tower_infill_gap", "prime_tower_ironing_speed", "prime_tower_lift_height", "prime_tower_lift_speed", "prime_tower_line_ironing", "prime_tower_line_width", "prime_tower_max_speed", "prime_tower_ramming_line_width", "prime_tower_rib_wall", "prime_tower_rib_width", "prime_tower_side_scrape", "prime_tower_side_scrape_along_length", "prime_tower_side_scrape_face", "prime_tower_side_scrape_height", "prime_tower_side_scrape_length", "prime_tower_side_scrape_point_spacing", "prime_tower_side_scrape_speed", "prime_tower_side_scrape_wall_gap", "prime_tower_skip_points", "prime_tower_tail_slowdown_volume", "prime_tower_tail_speed_factor", "prime_tower_width", "prime_tower_wipe_distance", "prime_tower_wipe_speed", "prime_volume_mode", "print_flow_ratio", "print_in_clockwise", "print_sequence", "print_settings_id", "printable_height", "printer_model", "printer_notes", "printer_nozzle_diameter_mode", "printer_settings_id", "printer_structure", "printer_technology", "printer_variant", "printhost_authorization_type", "printhost_ssl_ignore_revoke", "printing_by_object_gcode", "process_notes", "process_nozzle_diameter_mode", "project_support_bottom_z_distance", "project_support_top_z_distance", "raft_contact_distance", "raft_expansion", "raft_first_layer_density", "raft_first_layer_expansion", "raft_layers", "reduce_crossing_wall", "reduce_infill_retraction_mode", "resolution", "role_base_wipe_speed", "scan_first_layer", "scarf_angle_threshold", "seam_embedded_headroom", "seam_gap", "seam_placement_away_from_overhangs", "seam_position", "seam_slope_conditional", "seam_slope_entire_loop", "seam_slope_gap", "seam_slope_inner_walls", "seam_slope_min_length", "seam_slope_start_height", "seam_slope_steps", "seam_slope_type", "silent_mode", "single_extruder_multi_material", "skeleton_infill_density", "skeleton_infill_line_width", "skin_infill_density", "skin_infill_depth", "skin_infill_line_width", "skirt_distance", "skirt_height", "skirt_loops", "skirt_per_object", "slice_closing_radius", "slicing_mode", "smooth_coefficient", "smooth_speed_discontinuity_area", "solid_infill_filament", "sparse_infill_anchor", "sparse_infill_anchor_max", "sparse_infill_density", "sparse_infill_filament", "sparse_infill_lattice_angle_1", "sparse_infill_lattice_angle_2", "sparse_infill_line_width", "sparse_infill_pattern", "spiral_mode", "spiral_mode_max_xy_smoothing", "spiral_mode_smooth", "standby_temperature_delta", "sub_top_surface_pattern", "support_air_filtration", "support_angle", "support_base_pattern", "support_base_pattern_spacing", "support_bottom_interface_spacing", "support_bottom_z_distance", "support_chamber_temp_control", "support_cooling_filter", "support_critical_regions_only", "support_expansion", "support_fast_purge_mode", "support_filament", "support_interface_bottom_layers", "support_interface_filament", "support_interface_loop_pattern", "support_interface_not_for_body", "support_interface_pattern", "support_interface_spacing", "support_interface_top_layers", "support_ironing_direction", "support_ironing_flow", "support_ironing_inset", "support_ironing_pattern", "support_ironing_spacing", "support_ironing_speed", "support_line_width", "support_object_first_layer_gap", "support_object_skip_flush", "support_object_xy_distance", "support_on_build_plate_only", "support_remove_small_overhang", "support_style", "support_threshold_angle", "support_top_z_distance", "support_type", "symmetric_infill_y_axis", "sync_auxiliary_fan_to_second_fan", "template_custom_gcode", "thick_bridges", "time_lapse_gcode", "timelapse_type", "top_area_threshold", "top_color_penetration_layers", "top_one_wall_type", "top_shell_layers", "top_shell_thickness", "top_surface_density", "top_surface_jerk", "top_surface_line_width", "top_surface_pattern", "top_z_overrides_xy_distance", "travel_jerk", "tree_support_branch_angle", "tree_support_branch_diameter", "tree_support_branch_diameter_angle", "tree_support_branch_distance", "tree_support_tip_diameter", "tree_support_wall_count", "use_firmware_retraction", "use_relative_e_distances", "version", "wall_distribution_count", "wall_filament", "wall_generator", "wall_loops", "wall_sequence", "wall_transition_angle", "wall_transition_filter_deviation", "wall_transition_length", "wipe_speed", "wipe_tower_no_sparse_layers", "wipe_tower_rotation_angle", "wrapping_detection_gcode", "wrapping_detection_layers", "xy_contour_compensation", "xy_hole_compensation", "z_direction_outwall_speed_continuous"]);
+
+/* ===== Parser core (no DOM) ===== */
+'use strict';
+
+const td = new TextDecoder('utf-8');
+
+/* ---------- 値の正規化 ---------- */
+// 正規化後の値: { arr: string[], vec: boolean }
+function cUnescape(s) {
+  // Bambu/Slic3r の C 風エスケープを戻す
+  if (s.indexOf('\\') < 0) return s;
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\' && i + 1 < s.length) {
+      const n = s[++i];
+      if (n === 'n') out += '\n';
+      else if (n === 'r') out += '\r';
+      else if (n === 't') out += '\t';
+      else out += n; // \\ \" など
+    } else out += c;
+  }
+  return out;
+}
+
+// "a";"b c";"d" 形式を分解。失敗したら null
+function parseQuotedList(s) {
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    if (s[i] !== '"') return null;
+    i++;
+    let cur = '';
+    let closed = false;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '\\' && i + 1 < s.length) {
+        const n = s[i + 1];
+        cur += n === 'n' ? '\n' : n === 'r' ? '\r' : n === 't' ? '\t' : n;
+        i += 2;
+        continue;
+      }
+      if (c === '"') { closed = true; i++; break; }
+      cur += c; i++;
+    }
+    if (!closed) return null;
+    out.push(cur);
+    if (i < s.length) {
+      if (s[i] !== ';' && s[i] !== ',') return null;
+      i++;
+      if (i >= s.length) return null;
+    }
+  }
+  return out;
+}
+
+// typeHint: 'vec' | 'scalar' | undefined
+function normGcodeValue(key, raw, typeHint) {
+  if (raw.length && raw[0] === '"') {
+    const q = parseQuotedList(raw);
+    if (q) {
+      if (typeHint === 'scalar' && q.length === 1) return { arr: q, vec: false };
+      return { arr: q, vec: typeHint !== 'scalar' };
+    }
+  }
+  if (typeHint === 'scalar') return { arr: [cUnescape(raw)], vec: false };
+  if (typeHint === 'vec') {
+    if (raw === '') return { arr: [], vec: true };
+    if (raw.indexOf(';') < 0 && raw.indexOf(',') >= 0) return { arr: raw.split(','), vec: true };
+    return { arr: raw.split(';').map(cUnescape), vec: true };
+  }
+  // 型不明（未知のキー）
+  if (/^[^\s,;"]+(,[^\s,;"]+)+$/.test(raw)) return { arr: raw.split(','), vec: true };
+  if (/^filament_/.test(key) && /^[^\s;"]+(;[^\s;"]+)+$/.test(raw)) return { arr: raw.split(';'), vec: true };
+  return { arr: [cUnescape(raw)], vec: false };
+}
+
+function normJsonValue(v) {
+  if (Array.isArray(v)) return { arr: v.map(x => (x == null ? '' : String(x))), vec: true };
+  if (v && typeof v === 'object') return { arr: [JSON.stringify(v)], vec: false };
+  return { arr: [v == null ? '' : String(v)], vec: false };
+}
+
+function elemEq(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null) return false;
+  const na = Number(a), nb = Number(b);
+  if (a.trim() !== '' && b.trim() !== '' && isFinite(na) && isFinite(nb)) return na === nb;
+  // 改行コードの差は無視
+  return a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
+}
+function isEmptyVal(v) { return v.arr.length === 0 || (v.arr.length === 1 && v.arr[0] === '' && v.vec); }
+function valEq(a, b) {
+  if (!a || !b) return a === b;
+  if (a.vec && b.vec && a.arr.length === 0 && b.arr.length === 0) return true;
+  if (a.vec !== b.vec || a.arr.length !== b.arr.length) {
+    // 空配列と空文字1要素の配列は同一扱い
+    if (a.arr.length === 0 && b.arr.length === 1 && b.arr[0] === '') return true;
+    if (b.arr.length === 0 && a.arr.length === 1 && a.arr[0] === '') return true;
+  }
+  if (a.arr.length !== b.arr.length) return false;
+  for (let i = 0; i < a.arr.length; i++) if (!elemEq(a.arr[i], b.arr[i])) return false;
+  return true;
+}
+function valToText(v) {
+  if (!v) return '';
+  return v.arr.join(' ; ');
+}
+
+/* ---------- G-code ---------- */
+function findBlock(text, start, end) {
+  const s = text.indexOf(start);
+  if (s < 0) return null;
+  const e = text.indexOf(end, s);
+  if (e < 0) return null;
+  return text.slice(s + start.length, e);
+}
+
+function parseHeader(block) {
+  const h = { raw: {} };
+  if (!block) return h;
+  for (const line of block.split('\n')) {
+    const m = line.match(/^;\s*([^:]+?)\s*:\s*(.*)$/);
+    if (!m) {
+      const v = line.match(/^;\s*(BambuStudio|OrcaSlicer|PrusaSlicer)\s+(\S+)/);
+      if (v) { h.slicer = v[1]; h.slicerVersion = v[2]; }
+      continue;
+    }
+    const k = m[1], val = m[2].trim();
+    h.raw[k] = val;
+  }
+  const r = h.raw;
+  // "model printing time: 1h 20m 29s; total estimated time: 1h 27m 5s"
+  for (const k of Object.keys(r)) {
+    if (k === 'model printing time') {
+      const mm = (r[k] + '').split(';');
+      h.modelTime = parseDuration(mm[0]);
+      const t = (r[k] + '').match(/total estimated time:\s*(.*)$/);
+      if (t) h.totalTime = parseDuration(t[1]);
+    }
+  }
+  if (r['total layer number']) h.layers = parseInt(r['total layer number'], 10);
+  if (r['total filament length [mm] ']) h.filamentLengthMm = parseFloat(r['total filament length [mm] ']);
+  for (const k of Object.keys(r)) {
+    if (/^total filament length/.test(k)) h.filamentLengthMm = parseFloat(r[k]);
+    if (/^total filament weight/.test(k)) h.filamentWeightG = parseFloat(r[k]);
+    if (/^total filament volume/.test(k)) h.filamentVolume = parseFloat(r[k]);
+  }
+  if (r['max_z_height']) h.maxZ = parseFloat(r['max_z_height']);
+  if (r['model label id']) h.labelIds = r['model label id'].split(',').map(s => s.trim()).filter(Boolean);
+  if (r['object max height']) h.objectHeights = r['object max height'].split(',').map(s => parseFloat(s));
+  return h;
+}
+
+function parseDuration(s) {
+  if (!s) return null;
+  let t = 0, ok = false;
+  const re = /(\d+(?:\.\d+)?)\s*([dhms])/g;
+  let m;
+  while ((m = re.exec(s))) {
+    ok = true;
+    const n = parseFloat(m[1]);
+    t += m[2] === 'd' ? n * 86400 : m[2] === 'h' ? n * 3600 : m[2] === 'm' ? n * 60 : n;
+  }
+  return ok ? t : null;
+}
+
+function typeHintFor(key, jsonTypes) {
+  if (jsonTypes && jsonTypes[key]) return jsonTypes[key];
+  if (KNOWN_VEC.has(key)) return 'vec';
+  if (KNOWN_SCALAR.has(key)) return 'scalar';
+  return undefined;
+}
+
+function parseConfigBlock(block, jsonTypes) {
+  const cfg = new Map();
+  const rawMap = new Map();
+  if (!block) return { cfg, rawMap };
+  for (const line of block.split('\n')) {
+    const m = line.match(/^;\s*([A-Za-z0-9_\-\[\]\.]+)\s=\s?(.*?)\r?$/);
+    if (!m) continue;
+    const k = m[1], raw = m[2];
+    rawMap.set(k, raw);
+    cfg.set(k, normGcodeValue(k, raw, typeHintFor(k, jsonTypes)));
+  }
+  return { cfg, rawMap };
+}
+
+function parseGcodeThumb(text) {
+  // ; thumbnail begin 300x300 12345 ... ; thumbnail end
+  const m = text.match(/; thumbnail(?:_PNG)? begin (\d+)x(\d+) \d+\r?\n([\s\S]*?); thumbnail(?:_PNG)? end/);
+  if (!m) return null;
+  const b64 = m[3].replace(/^;\s?/gm, '').replace(/\s+/g, '');
+  return 'data:image/png;base64,' + b64;
+}
+
+function analyzeLayers(text) {
+  // レイヤー開始時の「; Z_HEIGHT」直後の「; LAYER_HEIGHT」だけを使う
+  // （フィーチャーごとの LAYER_HEIGHT はインフィル結合やアイロニングで別値になるため除外）
+  const re = /^; Z_HEIGHT: [\d.]+\r?\n; LAYER_HEIGHT: ([\d.]+)/gm;
+  let m, first = true;
+  const vals = [];
+  while ((m = re.exec(text))) {
+    if (first) { first = false; continue; } // 1層目は除外
+    vals.push(Math.round(parseFloat(m[1]) * 1000) / 1000);
+  }
+  if (!vals.length) return null;
+  let min = Infinity, max = -Infinity;
+  for (const v of vals) { if (v < min) min = v; if (v > max) max = v; }
+  return { min, max, variable: max - min > 0.002, count: vals.length + 1 };
+}
+
+// G-code テキスト全体から必要な情報を抽出
+function parseGcodeText(text, jsonTypes) {
+  const header = parseHeader(findBlock(text, '; HEADER_BLOCK_START', '; HEADER_BLOCK_END'));
+  const cfgBlock = findBlock(text, '; CONFIG_BLOCK_START', '; CONFIG_BLOCK_END');
+  const { cfg, rawMap } = parseConfigBlock(cfgBlock, jsonTypes);
+  return {
+    header,
+    config: cfg,
+    configRaw: rawMap,
+    hasConfigBlock: !!cfgBlock,
+    layers: analyzeLayers(text),
+    thumb: parseGcodeThumb(text.slice(0, 2000000)),
+  };
+}
+
+/* ---------- XML ---------- */
+function attrs(tag) {
+  const o = {};
+  const re = /([A-Za-z_:][\w:.\-]*)\s*=\s*"([^"]*)"/g;
+  let m;
+  while ((m = re.exec(tag))) o[m[1]] = xmlUnescape(m[2]);
+  return o;
+}
+function xmlUnescape(s) {
+  return s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (_, e) =>
+    e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? "'" :
+    e[1] === 'x' ? String.fromCodePoint(parseInt(e.slice(2), 16)) : String.fromCodePoint(parseInt(e.slice(1), 10)));
+}
+function splitPlates(xml) {
+  const out = [];
+  const re = /<plate>([\s\S]*?)<\/plate>/g;
+  let m;
+  while ((m = re.exec(xml))) out.push(m[1]);
+  return out;
+}
+function metaMap(chunk) {
+  const o = {};
+  const re = /<metadata\s+([^>]*?)\/?>/g;
+  let m;
+  while ((m = re.exec(chunk))) {
+    const a = attrs(m[1]);
+    if (a.key != null) o[a.key] = a.value;
+  }
+  return o;
+}
+function parseModelSettings(xml) {
+  return splitPlates(xml).map(c => metaMap(c));
+}
+function parseSliceInfo(xml) {
+  const res = { header: {}, plates: [] };
+  const hm = xml.match(/<header>([\s\S]*?)<\/header>/);
+  if (hm) {
+    const re = /<header_item\s+([^>]*?)\/?>/g;
+    let m;
+    while ((m = re.exec(hm[1]))) { const a = attrs(m[1]); res.header[a.key] = a.value; }
+  }
+  for (const c of splitPlates(xml)) {
+    const p = { meta: metaMap(c), objects: [], filaments: [], nozzles: [], warnings: [] };
+    let m;
+    const ro = /<object\s+([^>]*?)\/?>/g;
+    while ((m = ro.exec(c))) p.objects.push(attrs(m[1]));
+    const rf = /<filament\s+([^>]*?)\/?>/g;
+    while ((m = rf.exec(c))) p.filaments.push(attrs(m[1]));
+    const rn = /<nozzle\s+([^>]*?)\/?>/g;
+    while ((m = rn.exec(c))) p.nozzles.push(attrs(m[1]));
+    const rw = /<warning\s+([^>]*?)\/?>/g;
+    while ((m = rw.exec(c))) p.warnings.push(attrs(m[1]));
+    res.plates.push(p);
+  }
+  return res;
+}
+
+/* ---------- different_settings_to_system ---------- */
+function parseDiffSys(jsonVal, gcodeVal) {
+  // 戻り値: { process:Set, filaments:Set[], printer:Set, all:Set, structured:bool }
+  const res = { process: new Set(), filaments: [], printer: new Set(), all: new Set(), structured: false };
+  const split = s => (s || '').split(';').map(x => x.trim()).filter(Boolean);
+  if (Array.isArray(jsonVal) && jsonVal.length >= 2) {
+    res.structured = true;
+    split(jsonVal[0]).forEach(k => res.process.add(k));
+    split(jsonVal[jsonVal.length - 1]).forEach(k => res.printer.add(k));
+    for (let i = 1; i < jsonVal.length - 1; i++) res.filaments.push(new Set(split(jsonVal[i])));
+  } else if (gcodeVal) {
+    // G-code では要素の区切りも ';' のため構造が失われる
+    gcodeVal.arr.forEach(s => split(s).forEach(k => res.all.add(k)));
+  }
+  res.process.forEach(k => res.all.add(k));
+  res.printer.forEach(k => res.all.add(k));
+  res.filaments.forEach(s => s.forEach(k => res.all.add(k)));
+  return res;
+}
+function diffSysCategory(ds, key) {
+  if (!ds) return null;
+  // 表示文字列は UI 側で翻訳する
+  if (ds.process.has(key)) return { type: 'process' };
+  if (ds.printer.has(key)) return { type: 'printer' };
+  for (let i = 0; i < ds.filaments.length; i++) if (ds.filaments[i].has(key)) return { type: 'filament', n: i + 1 };
+  if (ds.all.has(key)) return { type: 'changed' };
+  return null;
+}
+
+/* ---------- 3MF / G-code ファイル読み込み ---------- */
+let fileSeq = 0;
+
+function makePlateFromGcode(p, g) {
+  p.sliced = true;
+  p.gcode = g;
+  p.config = g.config;
+  p.configSource = 'gcode';
+  return p;
+}
+
+function loadGcodeFile(name, bytes) {
+  const text = td.decode(bytes);
+  const g = parseGcodeText(text, null);
+  const file = {
+    id: ++fileSeq, name, kind: 'gcode', size: bytes.length,
+    slicerVersion: g.header.slicerVersion || '', project: null, projectRaw: null,
+    presets: [], plates: [], warnings: [], hasLayerProfile: false,
+  };
+  if (!g.hasConfigBlock) file.warnings.push({ key: 'warn.noConfigBlockFile' });
+  const p = makePlateFromGcode({ index: 1, name: '', thumbs: {}, slice: null, bbox: null }, g);
+  if (g.thumb) p.thumbs.main = g.thumb;
+  file.plates.push(p);
+  finalizeFile(file);
+  return file;
+}
+
+function loadThreeMf(name, buf, opts) {
+  const u8 = new Uint8Array(buf);
+  const urlFor = (opts && opts.urlFor) || (() => null);
+  // 1回目：G-code 以外（PNG は pick を除く）
+  const files = fflate.unzipSync(u8, {
+    filter: f => {
+      const n = f.name;
+      if (/\.gcode$/i.test(n)) return false;
+      if (/pick_\d+\.png$/i.test(n)) return false;
+      return /^(Metadata\/|3D\/3dmodel\.model$)/.test(n);
+    },
+  });
+  const listing = [];
+  fflate.unzipSync(u8, { filter: f => { listing.push(f.name); return false; } });
+  const get = n => (files[n] ? td.decode(files[n]) : null);
+
+  const file = {
+    id: ++fileSeq, name, kind: '3mf', size: u8.length,
+    slicerVersion: '', project: null, projectRaw: null, projectTypes: null,
+    presets: [], plates: [], warnings: [], hasLayerProfile: false, entries: listing,
+  };
+
+  // プロジェクト設定
+  const ps = get('Metadata/project_settings.config');
+  if (ps) {
+    try {
+      const j = JSON.parse(ps);
+      file.projectRaw = j;
+      file.project = new Map();
+      file.projectTypes = {};
+      for (const k of Object.keys(j)) {
+        file.project.set(k, normJsonValue(j[k]));
+        file.projectTypes[k] = Array.isArray(j[k]) ? 'vec' : 'scalar';
+      }
+      file.slicerVersion = j.version || '';
+    } catch (e) {
+      file.warnings.push({ key: 'warn.badProjectJson', vars: { msg: e.message } });
+    }
+  } else {
+    file.warnings.push({ key: 'warn.noProjectJson' });
+  }
+
+  // 同梱プリセット
+  for (const n of Object.keys(files)) {
+    const m = n.match(/^Metadata\/(filament|print|machine)_settings_(\d+)\.config$/);
+    if (!m) continue;
+    try {
+      const j = JSON.parse(td.decode(files[n]));
+      file.presets.push({ kind: m[1], file: n, name: j.name || '', inherits: j.inherits || '', keys: Object.keys(j).filter(k => !['name', 'inherits', 'from', 'version'].includes(k)), raw: j });
+    } catch (e) { /* ignore */ }
+  }
+
+  // 3dmodel.model からアプリ版
+  const model = get('3D/3dmodel.model');
+  if (model) {
+    const am = model.match(/<metadata name="Application">([^<]*)<\/metadata>/);
+    if (am) file.application = am[1];
+  }
+  file.hasLayerProfile = !!files['Metadata/layer_heights_profile.txt'];
+
+  const ms = get('Metadata/model_settings.config');
+  const si = get('Metadata/slice_info.config');
+  const sliceInfo = si ? parseSliceInfo(si) : { header: {}, plates: [] };
+  if (!file.slicerVersion && sliceInfo.header['X-BBL-Client-Version']) file.slicerVersion = sliceInfo.header['X-BBL-Client-Version'];
+  let platesMeta = ms ? parseModelSettings(ms) : [];
+  if (!platesMeta.length) {
+    // model_settings が無ければ G-code / 画像から推定
+    const idx = new Set();
+    listing.forEach(n => { const m = n.match(/^Metadata\/plate_(\d+)\.(gcode|png|json)$/); if (m) idx.add(+m[1]); });
+    platesMeta = [...idx].sort((a, b) => a - b).map(i => ({ plater_id: String(i), gcode_file: listing.includes(`Metadata/plate_${i}.gcode`) ? `Metadata/plate_${i}.gcode` : '' }));
+  }
+
+  for (const meta of platesMeta) {
+    const index = parseInt(meta.plater_id || meta.index || '0', 10);
+    const p = {
+      index, name: meta.plater_name || '', meta, sliced: false, config: null, configSource: 'json',
+      thumbs: {}, slice: null, bbox: null, gcode: null,
+    };
+    p.slice = sliceInfo.plates.find(sp => parseInt(sp.meta.index, 10) === index) || null;
+    const bj = get(meta.pattern_bbox_file || `Metadata/plate_${index}.json`);
+    if (bj) { try { p.bbox = JSON.parse(bj); } catch (e) { /* ignore */ } }
+    const thumbPath = (meta.thumbnail_file || `Metadata/plate_${index}.png`).replace(/^\//, '');
+    const topPath = (meta.top_file || `Metadata/top_${index}.png`).replace(/^\//, '');
+    const nlPath = (meta.thumbnail_no_light_file || `Metadata/plate_no_light_${index}.png`).replace(/^\//, '');
+    if (files[thumbPath]) p.thumbs.main = urlFor(files[thumbPath]);
+    if (files[topPath]) p.thumbs.top = urlFor(files[topPath]);
+    if (files[nlPath]) p.thumbs.nolight = urlFor(files[nlPath]);
+
+    const gpath = (meta.gcode_file || '').replace(/^\//, '');
+    if (gpath && listing.includes(gpath)) {
+      const one = fflate.unzipSync(u8, { filter: f => f.name === gpath });
+      const g = parseGcodeText(td.decode(one[gpath]), file.projectTypes);
+      makePlateFromGcode(p, g);
+      if (!g.hasConfigBlock) file.warnings.push({ key: 'warn.noConfigBlockPlate', vars: { n: index } });
+    } else {
+      p.config = file.project;
+      p.configSource = 'json';
+    }
+    file.plates.push(p);
+  }
+  if (!file.plates.length && file.project) {
+    file.plates.push({ index: 1, name: '', sliced: false, config: file.project, configSource: 'json', thumbs: {}, slice: null, bbox: null });
+  }
+  finalizeFile(file);
+  return file;
+}
+
+function finalizeFile(file) {
+  // 変更キー
+  const jv = file.projectRaw ? file.projectRaw.different_settings_to_system : null;
+  const sliced = file.plates.find(p => p.sliced);
+  const gv = sliced ? sliced.config.get('different_settings_to_system') : null;
+  file.diffSys = parseDiffSys(jv, gv);
+
+  // 使用中プリセット判定
+  const fids = (sliced ? sliced.config.get('filament_settings_id') : null) || (file.project ? file.project.get('filament_settings_id') : null);
+  const used = new Set(fids ? fids.arr : []);
+  const pid = (sliced && sliced.config.get('print_settings_id')) || (file.project && file.project.get('print_settings_id'));
+  const mid = (sliced && sliced.config.get('printer_settings_id')) || (file.project && file.project.get('printer_settings_id'));
+  if (pid) pid.arr.forEach(x => used.add(x));
+  if (mid) mid.arr.forEach(x => used.add(x));
+  file.presets.forEach(pr => { pr.used = used.has(pr.name); });
+
+  // プレート概要
+  for (const p of file.plates) p.summary = buildSummary(file, p);
+
+  // JSON と G-code の差異（スライス済みプレートそれぞれ）
+  for (const p of file.plates) {
+    if (p.sliced && file.project) p.jsonDiff = compareJsonGcode(file.project, p.config, p.gcode.configRaw, file.projectRaw);
+  }
+}
+
+function cfgGet(p, key) {
+  const v = p.config && p.config.get(key);
+  return v ? v.arr : null;
+}
+function cfgFirst(p, key) {
+  const a = cfgGet(p, key);
+  return a ? a[0] : '';
+}
+
+function buildSummary(file, p) {
+  const s = {};
+  const h = p.gcode ? p.gcode.header : null;
+  const sm = p.slice ? p.slice.meta : {};
+  s.printer = cfgFirst(p, 'printer_model') || cfgFirst(p, 'printer_settings_id');
+  s.printerPreset = cfgFirst(p, 'printer_settings_id');
+  s.process = cfgFirst(p, 'print_settings_id');
+  s.nozzle = (cfgGet(p, 'nozzle_diameter') || []).join(' / ');
+  s.slicerVersion = (h && h.slicerVersion) || file.slicerVersion || '';
+  s.bedType = cfgFirst(p, 'curr_bed_type');
+  s.layerHeight = cfgFirst(p, 'layer_height');
+  s.firstLayer = cfgFirst(p, 'initial_layer_print_height');
+  s.time = sm.prediction ? parseFloat(sm.prediction) : (h && h.totalTime) || null;
+  s.modelTime = h ? h.modelTime : null;
+  s.weight = sm.weight ? parseFloat(sm.weight) : (h && h.filamentWeightG) || null;
+  s.lengthM = h && h.filamentLengthMm != null ? h.filamentLengthMm / 1000 : null;
+  s.layers = h ? h.layers : null;
+  s.maxZ = h ? h.maxZ : null;
+  s.supportUsed = sm.support_used;
+  s.labelObject = sm.label_object_enabled;
+  s.layerInfo = p.gcode ? p.gcode.layers : null;
+  s.variableLayer = s.layerInfo ? s.layerInfo.variable : null;
+
+  // フィラメント
+  const fsid = cfgGet(p, 'filament_settings_id') || [];
+  const ftype = cfgGet(p, 'filament_type') || [];
+  const fcol = cfgGet(p, 'filament_colour') || [];
+  if (p.slice && p.slice.filaments.length) {
+    s.filaments = p.slice.filaments.map(f => {
+      const i = parseInt(f.id, 10) - 1;
+      return { slot: f.id, type: f.type || ftype[i] || '', color: f.color || fcol[i] || '', preset: fsid[i] || '', usedG: f.used_g, usedM: f.used_m, support: f.used_for_support === 'true' };
+    });
+  } else {
+    s.filaments = fsid.map((name, i) => ({ slot: String(i + 1), type: ftype[i] || '', color: fcol[i] || '', preset: name }));
+  }
+
+  // オブジェクト
+  const objs = [];
+  if (p.slice && p.slice.objects.length) {
+    const bboxObjs = p.bbox && p.bbox.bbox_objects ? p.bbox.bbox_objects.slice() : [];
+    const used = new Set();
+    p.slice.objects.forEach(o => {
+      const bi = bboxObjs.findIndex((b, i) => !used.has(i) && b.name === o.name);
+      let w = null, d = null, area = null;
+      if (bi >= 0) {
+        used.add(bi);
+        const b = bboxObjs[bi].bbox;
+        w = b[2] - b[0]; d = b[3] - b[1]; area = bboxObjs[bi].area;
+      }
+      let hgt = null;
+      if (h && h.labelIds && h.objectHeights) {
+        const li = h.labelIds.indexOf(o.identify_id);
+        if (li >= 0) hgt = h.objectHeights[li];
+      }
+      if (hgt == null && p.slice.objects.length === 1 && h && h.maxZ != null) hgt = h.maxZ;
+      objs.push({ name: o.name, skipped: o.skipped === 'true', w, d, h: hgt, area });
+    });
+  } else if (p.bbox && p.bbox.bbox_objects) {
+    p.bbox.bbox_objects.forEach(b => objs.push({ name: b.name, w: b.bbox[2] - b.bbox[0], d: b.bbox[3] - b.bbox[1], h: null, area: b.area }));
+  }
+  s.objects = objs;
+  s.warnings = p.slice ? p.slice.warnings.map(w => w.msg) : [];
+  return s;
+}
+
+function flatKeys(v) {
+  const s = new Set();
+  v.arr.forEach(x => x.split(';').map(y => y.trim()).filter(Boolean).forEach(y => s.add(y)));
+  return [...s].sort().join(';');
+}
+function compareJsonGcode(json, gcode, gcodeRaw, jsonRaw) {
+  const rows = [];
+  let formatOnly = 0;
+  for (const [k, jv] of json) {
+    const gv = gcode.get(k);
+    if (!gv) { rows.push({ key: k, kind: 'jsonOnly', json: jv, gcode: null }); continue; }
+    const same = k === 'different_settings_to_system' ? flatKeys(jv) === flatKeys(gv) : valEq(jv, gv);
+    if (!same) { rows.push({ key: k, kind: 'diff', json: jv, gcode: gv }); continue; }
+    const jr = jsonRaw ? jsonRaw[k] : null;
+    const naive = Array.isArray(jr) ? jr.join(';') : String(jr);
+    if (gcodeRaw && gcodeRaw.get(k) !== naive) formatOnly++;
+  }
+  for (const [k, gv] of gcode) if (!json.has(k)) rows.push({ key: k, kind: 'gcodeOnly', json: null, gcode: gv });
+  return { rows, formatOnly };
+}
+
+/* ---------- 比較 ---------- */
+// columns: [{file, plate, source:'gcode'|'json'}]
+function columnConfig(col, source) {
+  if (source === 'json') return col.file.project || col.plate.config;
+  return col.plate.config;
+}
+
+function buildCompareRows(columns, source) {
+  const keys = new Set();
+  const cfgs = columns.map(c => columnConfig(c, source) || new Map());
+  cfgs.forEach(m => m.forEach((_, k) => keys.add(k)));
+  const rows = [];
+  for (const k of [...keys].sort()) {
+    const vals = cfgs.map(m => m.get(k) || null);
+    const changed = columns.map(c => c.file.diffSys && c.file.diffSys.all.has(k));
+    rows.push({ key: k, vals, changed, anyChanged: changed.some(Boolean) });
+  }
+  return rows;
+}
+function rowDiffers(row, baseIdx) {
+  const b = row.vals[baseIdx];
+  return row.vals.some((v, i) => i !== baseIdx && !valEq(v, b));
+}
+function cellDiffers(row, i, baseIdx) {
+  return i !== baseIdx && !valEq(row.vals[i], row.vals[baseIdx]);
+}
+
+if (typeof module !== 'undefined') module.exports = { normGcodeValue, normJsonValue, valEq, parseGcodeText, loadThreeMf, loadGcodeFile, buildCompareRows, rowDiffers, parseDiffSys };
+
+/* ===== Locale registry =====
+ * Each file in locales/ calls registerLocale(code, { name, strings }).
+ * English (en) is the reference: any key missing in another locale falls back to English.
+ * Placeholders look like {name}. In texts, `code`, **bold** and https:// links are supported.
+ */
+const LOCALES = {};
+function registerLocale(code, def) { LOCALES[code] = def; }
+
+/* locales/en.js */
+registerLocale('en', {
+  name: 'English',
+  strings: {
+    'app.title': '.gcode.3mf Inspector',
+    'header.open': 'Open files…',
+    'header.single': 'Single',
+    'header.compare': 'Compare',
+    'header.about': 'About',
+    'header.lang': 'Language',
+    'header.close': 'Close',
+    'header.offline': '● No network access (files stay in this browser)',
+    'header.offlineTitle': 'A Content-Security-Policy blocks all outgoing connections.',
+    'about.summary': 'About .gcode.3mf Inspector',
+    'about.intro': 'A read-only viewer for the settings stored in `.gcode.3mf` files sliced/exported from Bambu Studio (and plain `.gcode`), such as the ones kept in a Bambuddy archive. Drag and drop files onto the window or use “Open files…” (multiple files are OK). Files are never uploaded anywhere.',
+    'about.li1': '**Comparisons use the G-code CONFIG_BLOCK (the effective values).** The project settings (JSON) use a different notation, so values are normalized before comparing. Values the slicer changed automatically (e.g. `enable_prime_tower` for single-color prints) are reflected in the effective values.',
+    'about.li2': '“Changed” means the key is listed in `different_settings_to_system` (changed from the system preset).',
+    'about.li3': 'Hover over an item to see its raw key name.',
+    'about.li4': '**Not recorded in .gcode.3mf:** disabled objects, per-object settings, modifiers, negative parts, support blockers/enforcers and scale values. Differences in these only show up in results such as weight and time. Dimensions are estimated from the placement bounding boxes and object heights; in comparisons, the size ratio to the same-named object in the base column is shown as “vs. base”.',
+    'about.li5': 'Variable layer height is estimated from the layer heights in the G-code.',
+    'about.license': 'License: GNU AGPL-3.0 (© 2026 do-gugan). Bundled library: fflate {fflate} (MIT). Bambu Studio is a product of Bambu Lab; this tool is unofficial and not affiliated with Bambu Lab or Bambuddy. Source code: https://github.com/do-gugan/gcode3mf-inspector',
+    'footer': '.gcode.3mf Inspector v0.1 · AGPL-3.0 · © 2026 do-gugan · read-only · https://github.com/do-gugan/gcode3mf-inspector',
+
+    'status.unsupported': 'Unsupported file type: {name}',
+    'status.loading': 'Loading {name} …',
+    'status.failed': 'Could not read {name} ({msg})',
+    'warn.noConfigBlockFile': 'No CONFIG_BLOCK found (this may not be Bambu Studio G-code)',
+    'warn.badProjectJson': 'project_settings.config is not valid JSON: {msg}',
+    'warn.noProjectJson': 'project_settings.config is missing',
+    'warn.noConfigBlockPlate': 'Plate {n}: the G-code has no CONFIG_BLOCK',
+
+    'dur.hm': '{h}h {m}m',
+    'dur.ms': '{m}m {s}s',
+    'dur.s': '{s}s',
+    'val.yes': 'Yes',
+    'val.no': 'No',
+    'val.none': 'None',
+    'val.empty': '(empty)',
+    'val.emptyArray': '(empty array)',
+    'val.missing': 'Not present in this version',
+    'val.longInfo': ' ({lines} lines, {chars} chars)',
+
+    'plate.named': 'Plate {n} “{name}”',
+    'plate.num': 'Plate {n}',
+    'plate.unsliced': 'Not sliced',
+    'plate.unslicedTitle': 'Not sliced (no G-code)',
+    'plate.unslicedSuffix': ' (not sliced)',
+    'cat.process': 'Process',
+    'cat.printer': 'Printer',
+    'cat.filament': 'Filament {n}',
+    'cat.changed': 'Changed',
+    'badge.title': 'Changed from the system preset (different_settings_to_system)',
+
+    'thumb.none': 'No thumbnail',
+    'thumb.iso': 'Angled',
+    'thumb.top': 'Top (actual position)',
+
+    'scale.title': 'XY from the placement bounding box (plate_N.json), Z from the max height in the G-code. Rotation and layer rounding also change these, so this is an estimate.',
+    'scale.uniform': 'vs. base ≈{p} (uniform XY; possibly scaled, estimated)',
+    'scale.nonUniform': 'vs. base X {x} / Y {y} (possibly rotated or non-uniformly scaled, estimated)',
+    'scale.z': ' / Z {z}',
+    'scale.noMatch': 'No object with this name in the base column',
+
+    'layer.base': '{h} mm (first layer {first} mm)',
+    'layer.variable': ' / Variable layer height: yes ({min}–{max} mm, estimated)',
+    'layer.mixed': ' — objects use different layer heights, so the steps look finer',
+    'layer.uniform': ' / Variable layer height: no',
+
+    'sum.printer': 'Printer',
+    'sum.printerPreset': 'Printer preset',
+    'sum.nozzle': 'Nozzle',
+    'sum.process': 'Process',
+    'sum.filament': 'Filament',
+    'sum.time': 'Estimated time',
+    'sum.modelTime': ' (model {t})',
+    'sum.weight': 'Weight',
+    'sum.length': 'Filament length',
+    'sum.layers': 'Layers',
+    'sum.maxZ': 'Max height',
+    'sum.layerHeight': 'Layer height',
+    'sum.bed': 'Bed',
+    'sum.support': 'Support',
+    'sum.label': 'Object labels',
+    'sum.objects': 'Printed objects',
+    'sum.slicer': 'Slicer',
+
+    'single.empty': 'Load a file to see it here.',
+    'single.file': 'File',
+    'single.unslicedNote': 'This plate has not been sliced. Showing the project settings (JSON).',
+
+    'info.file': 'File:',
+    'info.plates': 'Plates:',
+    'info.platesVal': '{n} ({sliced} sliced)',
+    'info.layerProfile': 'Variable layer profile:',
+    'info.layerProfileYes': 'Present in the file (layer_heights_profile.txt)',
+    'info.format': 'Format:',
+    'info.gcodeOnly': 'G-code only (no project settings, thumbnails or object info)',
+    'info.presets': 'Bundled presets:',
+    'info.used': 'In use',
+    'info.unused': 'Unused',
+    'info.presetDetail': 'Inherits: {inherits} / Overrides: {keys}',
+    'info.changed': 'Changed from the system presets:',
+
+    'src.gcode': 'Effective values (G-code CONFIG_BLOCK)',
+    'src.json': 'Project settings (JSON)',
+    'src.jsonRef': 'Project settings (JSON, for reference)',
+    'src.jsondiff': 'Differences between G-code and JSON',
+    'src.cmpGcode': 'Effective values (G-code; JSON if not sliced)',
+    'tools.view': 'Show',
+    'tools.filter': 'Filter',
+    'tools.compareSrc': 'Compare',
+    'tools.search': 'Search keys or values',
+    'filter.all': 'All',
+    'filter.changedSingle': 'Changed from system preset',
+    'filter.diff': 'Different values',
+    'filter.changedDiff': 'Changed and different',
+    'filter.changed': 'Changed (in any column)',
+    'count.single': '{shown} / {total} items',
+    'count.compare': 'Showing {shown} / different {diff} / total {total}',
+
+    'col.key': 'Key',
+    'col.keyRaw': 'Item (key name)',
+    'col.value': 'Value',
+    'col.kind': 'Type',
+    'col.json': 'JSON (project_settings.config)',
+    'col.gcode': 'G-code (effective)',
+    'col.item': 'Item',
+    'kind.diff': 'Different value',
+    'kind.jsonOnly': 'JSON only',
+    'kind.gcodeOnly': 'G-code only',
+    'jsondiff.note': '{n} notation differences (array vs. separators, quotes, escaped newlines, etc.) were normalized and treated as equal. The remaining differences are listed below. Comparisons use the G-code (effective) values.',
+
+    'cmp.empty': 'Load 2–5 files to compare. You can also compare plates within one file.',
+    'cmp.mapping': 'Mapping:',
+    'cmp.link': 'Link same-named plates',
+    'cmp.linkTitle': 'When you switch a plate in one column, other files switch to the plate with the same name',
+    'cmp.alignNum': 'Align by plate number',
+    'cmp.alignNumTitle': 'Pick the plate with the same number as the base column in each file',
+    'cmp.alignName': 'Align by plate name',
+    'cmp.alignNameTitle': 'Pick the plate with the same name as the base column in each file (number if none)',
+    'cmp.addCol': '+ Add column',
+    'cmp.needTwo': 'At least 2 columns are needed. Use “+ Add column” to add another plate or file.',
+    'cmp.base': 'Base',
+    'cmp.baseTitle': 'Highlight differences against this column',
+    'cmp.removeCol': 'Remove this column',
+    'cmp.noDiffWarn': 'The settings are identical, but weight or time differ. Objects, modifiers, parts, scale or placement may have changed (these are not recorded in .gcode.3mf).',
+    'cmp.mixedNote': 'Columns {cols} show project settings (JSON), not sliced G-code values. Automatic adjustments made while slicing (e.g. enable_prime_tower) and keys present only on one side can look like differences.',
+    'cmp.sectionSummary': 'Summary & results',
+    'cmp.sectionSettings': 'Settings ({filter})',
+    'cmp.noSettingDiff': 'No differences in settings.',
+    'cmp.noMatchFilter': 'Nothing matches this filter. Try “Different values” or “All”.',
+  },
+});
+
+/* locales/ja.js */
+registerLocale('ja', {
+  name: '日本語',
+  strings: {
+    'app.title': '.gcode.3mf Inspector',
+    'header.open': 'ファイルを開く…',
+    'header.single': '単体',
+    'header.compare': '比較',
+    'header.about': '説明',
+    'header.lang': '言語',
+    'header.close': '閉じる',
+    'header.offline': '● 外部通信なし（ファイルはブラウザ内だけで処理）',
+    'header.offlineTitle': 'Content-Security-Policy で外部への通信を禁止しています',
+    'about.summary': '.gcode.3mf Inspector について',
+    'about.intro': 'Bambu Studio でスライス／エクスポートした `.gcode.3mf`（および `.gcode`）の設定を読み取り専用で表示・比較します。Bambuddy のアーカイブにあるファイルの分析などに使えます。ファイルはウィンドウにドラッグ＆ドロップするか「ファイルを開く」で選んでください（複数可）。読み込んだファイルはどこにも送信されません。',
+    'about.li1': '**比較の基準は G-code の CONFIG_BLOCK（実効値）**です。プロジェクト設定（JSON）とは表記が違うため正規化して比べています。スライス時に自動で変わった値（例：単色での `enable_prime_tower`）は実効値に反映されています。',
+    'about.li2': '「変更あり」は `different_settings_to_system`（システムプリセットから変更した項目）に含まれるキーです。',
+    'about.li3': '項目名にマウスを重ねると生のキー名が表示されます。',
+    'about.li4': '**.gcode.3mf に記録されないもの：**無効化したオブジェクト、オブジェクト別設定、モディファイア、マイナスパーツ、サポートブロッカー／強化、スケール値。これらの違いは重量・時間などの結果にだけ現れます。寸法は配置範囲とオブジェクト高さからの推定です。比較では基準列の同名オブジェクトとの寸法比を「基準比」として表示します。',
+    'about.li5': '可変積層の有無は G-code のレイヤー高さから推定しています。',
+    'about.license': 'ライセンス：GNU AGPL-3.0（© 2026 do-gugan）。同梱ライブラリ：fflate {fflate}（MIT）。Bambu Studio は Bambu Lab の製品です。本ツールは Bambu Lab や Bambuddy とは関係のない非公式ツールです。ソースコード: https://github.com/do-gugan/gcode3mf-inspector',
+    'footer': '.gcode.3mf Inspector v0.1・AGPL-3.0・© 2026 do-gugan・読み取り専用・https://github.com/do-gugan/gcode3mf-inspector',
+
+    'status.unsupported': '対応していない形式です: {name}',
+    'status.loading': '読み込み中: {name} …',
+    'status.failed': '読み込みに失敗しました: {name}（{msg}）',
+    'warn.noConfigBlockFile': 'CONFIG_BLOCK が見つかりません（Bambu Studio 以外のG-codeの可能性）',
+    'warn.badProjectJson': 'project_settings.config を JSON として読めませんでした: {msg}',
+    'warn.noProjectJson': 'project_settings.config がありません',
+    'warn.noConfigBlockPlate': 'プレート{n}: G-code に CONFIG_BLOCK がありません',
+
+    'dur.hm': '{h}時間{m}分',
+    'dur.ms': '{m}分{s}秒',
+    'dur.s': '{s}秒',
+    'val.yes': 'あり',
+    'val.no': 'なし',
+    'val.none': 'なし',
+    'val.empty': '（空）',
+    'val.emptyArray': '（空の配列）',
+    'val.missing': 'この版には存在しない',
+    'val.longInfo': '（{lines}行・{chars}文字）',
+
+    'plate.named': 'プレート{n}「{name}」',
+    'plate.num': 'プレート{n}',
+    'plate.unsliced': '未スライス',
+    'plate.unslicedTitle': '未スライス（G-codeなし）',
+    'plate.unslicedSuffix': '（未スライス）',
+    'cat.process': 'プロセス',
+    'cat.printer': 'プリンター',
+    'cat.filament': 'フィラメント{n}',
+    'cat.changed': '変更',
+    'badge.title': 'システムプリセットから変更（different_settings_to_system）',
+
+    'thumb.none': 'サムネイルなし',
+    'thumb.iso': '斜め',
+    'thumb.top': '真上（実配置）',
+
+    'scale.title': 'XY は配置範囲（plate_N.json）、Z は G-code の最大高さから計算。回転・積層の丸めでもずれるため推定値です',
+    'scale.uniform': '基準比 約{p}（XY均等。スケール変更の可能性・推定）',
+    'scale.nonUniform': '基準比 X {x} / Y {y}（回転または非均等スケールの可能性・推定）',
+    'scale.z': ' ／ Z {z}',
+    'scale.noMatch': '基準列に同名オブジェクトなし',
+
+    'layer.base': '{h} mm（1層目 {first} mm）',
+    'layer.variable': ' ／ 可変積層：あり（{min}〜{max} mm、推定）',
+    'layer.mixed': ' ※オブジェクトごとに積層が異なるため刻みが細かく見えています',
+    'layer.uniform': ' ／ 可変積層：なし',
+
+    'sum.printer': '機種',
+    'sum.printerPreset': 'プリンタープリセット',
+    'sum.nozzle': 'ノズル径',
+    'sum.process': 'プロセス',
+    'sum.filament': 'フィラメント',
+    'sum.time': '予測時間',
+    'sum.modelTime': '（造形 {t}）',
+    'sum.weight': '重量',
+    'sum.length': 'フィラメント長',
+    'sum.layers': 'レイヤー数',
+    'sum.maxZ': '最大高さ',
+    'sum.layerHeight': '積層ピッチ',
+    'sum.bed': 'ベッド',
+    'sum.support': 'サポート',
+    'sum.label': 'オブジェクトラベル',
+    'sum.objects': '印刷オブジェクト',
+    'sum.slicer': 'スライサー',
+
+    'single.empty': 'ファイルを読み込むとここに表示されます。',
+    'single.file': 'ファイル',
+    'single.unslicedNote': 'このプレートはスライスされていません。設定はプロジェクト設定（JSON）を表示しています。',
+
+    'info.file': 'ファイル:',
+    'info.plates': 'プレート:',
+    'info.platesVal': '{n}枚（スライス済み {sliced}枚）',
+    'info.layerProfile': '可変積層プロファイル:',
+    'info.layerProfileYes': 'ファイル内にあり（layer_heights_profile.txt）',
+    'info.format': '形式:',
+    'info.gcodeOnly': 'G-code 単体（プロジェクト設定・サムネイル・オブジェクト情報なし）',
+    'info.presets': '同梱プリセット:',
+    'info.used': '使用中',
+    'info.unused': '未使用',
+    'info.presetDetail': '継承元: {inherits} ／ 上書き: {keys}',
+    'info.changed': 'システムプリセットから変更した項目:',
+
+    'src.gcode': '実効値（G-code の CONFIG_BLOCK）',
+    'src.json': 'プロジェクト設定（JSON）',
+    'src.jsonRef': 'プロジェクト設定（JSON・参考）',
+    'src.jsondiff': 'G-code と JSON の違い',
+    'src.cmpGcode': '実効値（G-code。未スライスはJSON）',
+    'tools.view': '表示',
+    'tools.filter': '絞り込み',
+    'tools.compareSrc': '比較する設定',
+    'tools.search': 'キー名・値で検索',
+    'filter.all': 'すべて',
+    'filter.changedSingle': 'システムプリセットから変更した項目',
+    'filter.diff': '値が違う',
+    'filter.changedDiff': '変更あり かつ 値が違う',
+    'filter.changed': '変更あり（どれかの列で）',
+    'count.single': '{shown} / {total} 項目',
+    'count.compare': '表示 {shown} ／ 値が違う {diff} ／ 全 {total} 項目',
+
+    'col.key': '項目',
+    'col.keyRaw': '項目（キー名）',
+    'col.value': '値',
+    'col.kind': '種類',
+    'col.json': 'JSON（project_settings.config）',
+    'col.gcode': 'G-code（実効値）',
+    'col.item': '項目',
+    'kind.diff': '値が違う',
+    'kind.jsonOnly': 'JSONのみ',
+    'kind.gcodeOnly': 'G-codeのみ',
+    'jsondiff.note': '表記ゆれ（配列⇔区切り文字、引用符、改行エスケープなど）{n}件は正規化して同じ値とみなしました。以下は正規化後も残った違いです。比較では G-code 側（実効値）を使います。',
+
+    'cmp.empty': '比較するファイル（2〜5個）を読み込んでください。1ファイル内のプレート同士も比較できます。',
+    'cmp.mapping': '対応付け：',
+    'cmp.link': '同名プレートを連動',
+    'cmp.linkTitle': 'ある列のプレートを切り替えると、他のファイルの列も同じ名前のプレートに切り替わります',
+    'cmp.alignNum': 'プレート番号で揃える',
+    'cmp.alignNumTitle': '基準列と同じプレート番号を各ファイルから選びます',
+    'cmp.alignName': 'プレート名で揃える',
+    'cmp.alignNameTitle': '基準列と同じプレート名を各ファイルから選びます（無ければ番号）',
+    'cmp.addCol': '＋ 列を追加',
+    'cmp.needTwo': '比較には2列以上が必要です。「＋ 列を追加」で同じファイルの別プレートや別ファイルを追加してください。',
+    'cmp.base': '基準',
+    'cmp.baseTitle': 'この列を基準にして違いをハイライト',
+    'cmp.removeCol': 'この列を外す',
+    'cmp.noDiffWarn': '設定の違いはありませんが、重量や時間が違います。オブジェクト・モディファイア・パーツ・スケール・配置の変更が考えられます（これらは .gcode.3mf には記録されません）。',
+    'cmp.mixedNote': '列 {cols} はスライス前のプロジェクト設定（JSON）の値です。G-code の実効値とはスライス時の自動調整（例：enable_prime_tower）や項目の有無で見かけ上の違いが出ることがあります。',
+    'cmp.sectionSummary': '概要・結果',
+    'cmp.sectionSettings': '設定（{filter}）',
+    'cmp.noSettingDiff': '設定の違いはありません。',
+    'cmp.noMatchFilter': 'この絞り込み条件に当てはまる項目はありません。「値が違う」や「すべて」に変えてみてください。',
+  },
+});
+
+/* ===== UI ===== */
+'use strict';
+
+/* ---------- i18n ---------- */
+// Locale files (src/locales/*.js) call registerLocale() and are inlined by build.js.
+let lang = 'en';
+function pickLang() {
+  let saved = null;
+  try { saved = localStorage.getItem('g3v.lang'); } catch (e) { /* file:// may block storage */ }
+  if (saved && LOCALES[saved]) return saved;
+  const prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
+  for (const p of prefs) {
+    const code = String(p).toLowerCase();
+    if (LOCALES[code]) return code;
+    const base = code.split('-')[0];
+    if (LOCALES[base]) return base;
+  }
+  return 'en';
+}
+function setLang(code) {
+  lang = LOCALES[code] ? code : 'en';
+  try { localStorage.setItem('g3v.lang', lang); } catch (e) { /* ignore */ }
+  document.documentElement.lang = lang;
+  applyStaticTexts();
+  render();
+}
+// t('key', {var: value}) — "{var}" placeholders are replaced. Falls back to English, then to the key.
+function t(key, vars) {
+  const L = LOCALES[lang], E = LOCALES.en;
+  let s = (L && L.strings[key] != null) ? L.strings[key] : (E && E.strings[key] != null ? E.strings[key] : key);
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m));
+  return s;
+}
+// Minimal inline markup for locale text: `code`, **bold** and https:// links (built as DOM, never innerHTML)
+function rich(str) {
+  const out = [];
+  const re = /(`[^`]+`|\*\*[^*]+\*\*|https:\/\/[^\s)'"]+)/g;
+  let last = 0, m;
+  while ((m = re.exec(str))) {
+    if (m.index > last) out.push(str.slice(last, m.index));
+    const tok = m[0];
+    if (tok[0] === '`') out.push(h('code', null, tok.slice(1, -1)));
+    else if (tok[0] === '*') out.push(h('b', null, tok.slice(2, -2)));
+    else out.push(h('a', { href: tok, target: '_blank', rel: 'noopener noreferrer' }, tok));
+    last = m.index + tok.length;
+  }
+  if (last < str.length) out.push(str.slice(last));
+  return out;
+}
+
+/* ---------- state ---------- */
+const state = {
+  files: [],
+  mode: 'single',           // 'single' | 'compare'
+  single: { fileId: null, plateIdx: 0, source: 'gcode', filter: 'all', q: '', thumb: 'main' },
+  compare: { cols: [], base: 0, source: 'gcode', filter: 'diff', q: '', linkPlates: true },
+};
+const LETTERS = 'ABCDE';
+const MAX_COLS = 5;
+
+const $ = (s, el = document) => el.querySelector(s);
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k of Object.keys(attrs)) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+  }
+  return el;
+}
+
+/* ---------- formatting ---------- */
+function fmtDur(sec) {
+  if (sec == null || !isFinite(sec)) return '—';
+  sec = Math.round(sec);
+  const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  if (hh) return t('dur.hm', { h: hh, m: mm });
+  if (mm) return t('dur.ms', { m: mm, s: ss });
+  return t('dur.s', { s: ss });
+}
+const fmtNum = (n, d = 2) => (n == null || !isFinite(n) ? '—' : (Math.round(n * 10 ** d) / 10 ** d).toString());
+const fmtBool = v => (v === 'true' ? t('val.yes') : v === 'false' ? t('val.no') : '—');
+const fmtSize = b => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(0) + ' KB');
+
+function plateTitle(file, p) {
+  return p.name ? t('plate.named', { n: p.index, name: p.name }) : t('plate.num', { n: p.index });
+}
+function colTitle(c) {
+  return `${c.file.name.replace(/\.gcode\.3mf$|\.3mf$|\.gcode$/i, '')} / ${plateTitle(c.file, c.plate)}`;
+}
+function catLabel(cat) {
+  if (!cat) return null;
+  if (cat.type === 'filament') return t('cat.filament', { n: cat.n });
+  return t('cat.' + cat.type);
+}
+const warnText = w => (typeof w === 'string' ? w : t(w.key, w.vars));
+
+/* ---------- loading ---------- */
+function setStatus(msg, isErr) {
+  const el = $('#status');
+  el.textContent = msg || '';
+  el.className = isErr ? 'status err' : 'status';
+}
+
+async function handleFiles(list) {
+  const arr = [...list];
+  let hadErr = false;
+  for (const f of arr) {
+    if (!/\.(3mf|gcode)$/i.test(f.name)) { setStatus(t('status.unsupported', { name: f.name }), true); hadErr = true; continue; }
+    setStatus(t('status.loading', { name: f.name }));
+    await new Promise(r => setTimeout(r, 20));
+    try {
+      const buf = await f.arrayBuffer();
+      const file = /\.gcode$/i.test(f.name)
+        ? loadGcodeFile(f.name, new Uint8Array(buf))
+        : loadThreeMf(f.name, buf, { urlFor: bytes => URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
+      state.files.push(file);
+      if (state.single.fileId == null) {
+        state.single.fileId = file.id;
+        state.single.plateIdx = firstSliced(file);
+      }
+    } catch (e) {
+      console.error(e);
+      setStatus(t('status.failed', { name: f.name, msg: e.message }), true);
+      hadErr = true;
+    }
+  }
+  if (!hadErr) setStatus('');
+  autoColumns();
+  if (state.files.length >= 2 && arr.length >= 2 && state.mode === 'single') state.mode = 'compare';
+  render();
+}
+function firstSliced(file) {
+  const i = file.plates.findIndex(p => p.sliced);
+  return i < 0 ? 0 : i;
+}
+
+function removeFile(id) {
+  const f = state.files.find(x => x.id === id);
+  if (f) f.plates.forEach(p => Object.values(p.thumbs || {}).forEach(u => { if (u && u.startsWith('blob:')) URL.revokeObjectURL(u); }));
+  state.files = state.files.filter(x => x.id !== id);
+  state.compare.cols = state.compare.cols.filter(c => c.file.id !== id);
+  if (state.single.fileId === id) {
+    state.single.fileId = state.files[0] ? state.files[0].id : null;
+    state.single.plateIdx = state.files[0] ? firstSliced(state.files[0]) : 0;
+  }
+  if (state.compare.base >= state.compare.cols.length) state.compare.base = 0;
+  autoColumns();
+  render();
+}
+
+/* ---------- compare columns & plate mapping ---------- */
+function autoColumns() {
+  const cmp = state.compare;
+  cmp.cols = cmp.cols.filter(c => state.files.includes(c.file));
+  if (cmp.cols.length >= 2) {
+    for (const f of state.files) {
+      if (cmp.cols.length >= MAX_COLS) break;
+      if (!cmp.cols.some(c => c.file === f)) cmp.cols.push({ file: f, plate: mapPlate(cmp.cols[cmp.base] || cmp.cols[0], f, 'name') });
+    }
+    return;
+  }
+  cmp.cols = [];
+  if (state.files.length >= 2) {
+    const base = state.files[0];
+    cmp.cols.push({ file: base, plate: base.plates[firstSliced(base)] });
+    for (const f of state.files.slice(1, MAX_COLS)) cmp.cols.push({ file: f, plate: mapPlate(cmp.cols[0], f, 'name') });
+  } else if (state.files.length === 1) {
+    const f = state.files[0];
+    const sl = f.plates.filter(p => p.sliced);
+    (sl.length >= 2 ? sl : f.plates).slice(0, MAX_COLS).forEach(p => cmp.cols.push({ file: f, plate: p }));
+  }
+  cmp.base = 0;
+}
+
+function plateByName(file, name) {
+  if (!name) return null;
+  return file.plates.find(p => p.name === name && p.sliced) || file.plates.find(p => p.name === name) || null;
+}
+// plate of `file` that corresponds to baseCol ('name' tries the plate name first, then the number)
+function mapPlate(baseCol, file, how) {
+  const plates = file.plates;
+  const sliced = plates.filter(p => p.sliced);
+  if (baseCol) {
+    if (how === 'name') {
+      const byName = plateByName(file, baseCol.plate.name);
+      if (byName) return byName;
+    }
+    const byNum = plates.find(p => p.index === baseCol.plate.index && p.sliced);
+    if (byNum) return byNum;
+  }
+  return sliced[0] || plates[0];
+}
+function alignColumns(how) {
+  const cmp = state.compare;
+  const base = cmp.cols[cmp.base];
+  cmp.cols.forEach((c, i) => {
+    if (i === cmp.base || c.file === base.file) return;
+    c.plate = mapPlate(base, c.file, how);
+  });
+  render();
+}
+// When one column switches plate, columns of other files follow if they have a plate with the same name
+function onColumnPlateChange(col, plate) {
+  col.plate = plate;
+  if (state.compare.linkPlates && plate.name) {
+    for (const c of state.compare.cols) {
+      if (c === col || c.file === col.file) continue;
+      const p = plateByName(c.file, plate.name);
+      if (p) c.plate = p;
+    }
+  }
+  render();
+}
+
+/* ---------- value cells ---------- */
+function elemIndexLabel(key, i) {
+  return /^filament_|_filament$|^nozzle_temperature|^hot_plate_temp|^cool_plate_temp|^textured_plate_temp|^eng_plate_temp|^supertack_plate_temp/.test(key) ? 'F' + (i + 1) : '#' + (i + 1);
+}
+function renderLongText(s) {
+  const lines = s.split('\n');
+  const first = lines[0].length > 80 ? lines[0].slice(0, 80) + '…' : lines[0];
+  return h('details', { class: 'long' },
+    h('summary', null, first, h('span', { class: 'muted' }, t('val.longInfo', { lines: lines.length, chars: s.length }))),
+    h('pre', null, s));
+}
+function renderElem(s) {
+  if (s === '') return h('span', { class: 'empty' }, t('val.empty'));
+  if (s.indexOf('\n') >= 0 || s.length > 140) return renderLongText(s);
+  return h('span', { class: 'v' }, s);
+}
+// v: normalized value; other: reference value for per-element highlighting
+function renderValue(key, v, other) {
+  if (!v) return h('span', { class: 'missing' }, t('val.missing'));
+  if (!v.vec || v.arr.length === 1) return renderElem(v.arr[0] == null ? '' : v.arr[0]);
+  if (v.arr.length === 0) return h('span', { class: 'empty' }, t('val.emptyArray'));
+  return h('div', { class: 'vec' }, v.arr.map((x, i) => {
+    const diff = other && other.vec && (other.arr[i] === undefined || !elemEq(other.arr[i], x));
+    return h('div', { class: 'el' + (diff ? ' eldiff' : '') }, h('span', { class: 'idx' }, elemIndexLabel(key, i)), renderElem(x));
+  }));
+}
+function keyCell(key, cats) {
+  const cs = [...new Set((cats || []).map(catLabel).filter(Boolean))];
+  return h('td', { class: 'key', title: key },
+    h('span', { class: 'kname' }, key),
+    cs.length ? h('span', { class: 'badges' }, cs.map(c => h('span', { class: 'badge', title: t('badge.title') }, c))) : null);
+}
+function matchesQuery(key, vals, q) {
+  if (!q) return true;
+  q = q.toLowerCase();
+  if (key.toLowerCase().includes(q)) return true;
+  return vals.some(v => v && v.arr.some(x => x.toLowerCase().includes(q)));
+}
+
+/* ---------- shared parts ---------- */
+function thumbBox(p, which, small) {
+  const src = (which === 'top' ? p.thumbs.top : p.thumbs.main) || p.thumbs.main || p.thumbs.top;
+  if (!src) return h('div', { class: 'thumb none' + (small ? ' small' : '') }, t('thumb.none'));
+  return h('div', { class: 'thumb' + (small ? ' small' : '') }, h('img', { src, alt: '' }));
+}
+function swatch(color) {
+  return h('span', { class: 'sw', style: { background: color || 'transparent' }, title: color || '' });
+}
+function filamentList(s) {
+  if (!s.filaments || !s.filaments.length) return h('span', { class: 'muted' }, '—');
+  return h('div', { class: 'fils' }, s.filaments.map(f =>
+    h('div', { class: 'fil' }, swatch(f.color), h('b', null, `${f.slot}: ${f.type}`), ' ',
+      h('span', { class: 'muted' }, f.preset), f.usedG ? h('span', { class: 'use' }, ` ${f.usedG} g / ${f.usedM} m`) : null)));
+}
+// Estimate a scale ratio by comparing with the same-named object (by occurrence) in the base column
+function scaleRatio(o, b) {
+  if (!b || o.w == null || b.w == null || !b.w || !b.d) return null;
+  const rw = o.w / b.w, rd = o.d / b.d;
+  const rh = o.h != null && b.h ? o.h / b.h : null;
+  if (Math.abs(rw - 1) < 0.002 && Math.abs(rd - 1) < 0.002) return null;
+  return { rw, rd, rh, uniform: Math.abs(rw - rd) < 0.005 };
+}
+const pct = r => (r * 100).toFixed(1) + '%';
+function objectList(s, baseS) {
+  if (!s.objects || !s.objects.length) return h('span', { class: 'muted' }, '—');
+  const seen = {};
+  return h('div', { class: 'objs' }, s.objects.map(o => {
+    const n = seen[o.name] = (seen[o.name] || 0) + 1;
+    let b = null;
+    if (baseS && baseS.objects) b = baseS.objects.filter(x => x.name === o.name)[n - 1] || null;
+    const r = baseS ? scaleRatio(o, b) : null;
+    return h('div', { class: 'obj' }, h('span', null, o.name), ' ',
+      h('span', { class: 'muted' }, [o.w != null ? fmtNum(o.w, 1) : '?', o.d != null ? fmtNum(o.d, 1) : '?', o.h != null ? fmtNum(o.h, 2) : '?'].join(' × ') + ' mm'),
+      r ? h('div', { class: 'scale', title: t('scale.title') },
+        r.uniform ? t('scale.uniform', { p: pct((r.rw + r.rd) / 2) }) : t('scale.nonUniform', { x: pct(r.rw), y: pct(r.rd) }),
+        r.rh != null ? t('scale.z', { z: pct(r.rh) }) : '') : null,
+      baseS && !b ? h('div', { class: 'scale' }, t('scale.noMatch')) : null);
+  }));
+}
+function layerText(s) {
+  if (!s.layerHeight) return '—';
+  let txt = t('layer.base', { h: s.layerHeight, first: s.firstLayer || '?' });
+  if (s.layerInfo && s.layerInfo.variable) {
+    const lh = parseFloat(s.layerHeight);
+    txt += t('layer.variable', { min: s.layerInfo.min, max: s.layerInfo.max });
+    if (lh && s.layerInfo.min < lh * 0.5) txt += t('layer.mixed');
+  } else if (s.layerInfo) txt += t('layer.uniform');
+  return txt;
+}
+
+// Summary rows: [labelKey, render(summary, baseSummary), compareKey(summary)]
+const SUMMARY_FIELDS = [
+  ['sum.printer', s => s.printer, s => s.printer],
+  ['sum.printerPreset', s => s.printerPreset, s => s.printerPreset],
+  ['sum.nozzle', s => (s.nozzle ? s.nozzle + ' mm' : '—'), s => s.nozzle],
+  ['sum.process', s => s.process, s => s.process],
+  ['sum.filament', s => filamentList(s), s => (s.filaments || []).map(f => [f.slot, f.type, f.color, f.preset].join(':')).join('|')],
+  ['sum.time', s => fmtDur(s.time) + (s.modelTime ? t('sum.modelTime', { t: fmtDur(s.modelTime) }) : ''), s => Math.round(s.time || 0)],
+  ['sum.weight', s => (s.weight != null ? fmtNum(s.weight) + ' g' : '—'), s => s.weight],
+  ['sum.length', s => (s.lengthM != null ? fmtNum(s.lengthM) + ' m' : '—'), s => (s.lengthM != null ? fmtNum(s.lengthM) : null)],
+  ['sum.layers', s => (s.layers != null ? String(s.layers) : '—'), s => s.layers],
+  ['sum.maxZ', s => (s.maxZ != null ? s.maxZ + ' mm' : '—'), s => s.maxZ],
+  ['sum.layerHeight', s => layerText(s), s => [s.layerHeight, s.firstLayer, s.layerInfo && s.layerInfo.variable, s.layerInfo && s.layerInfo.min, s.layerInfo && s.layerInfo.max].join('|')],
+  ['sum.bed', s => s.bedType || '—', s => s.bedType],
+  ['sum.support', s => fmtBool(s.supportUsed), s => s.supportUsed],
+  ['sum.label', s => fmtBool(s.labelObject), s => s.labelObject],
+  ['sum.objects', (s, b) => objectList(s, b), s => (s.objects || []).map(o => o.name + ':' + fmtNum(o.w, 1) + 'x' + fmtNum(o.d, 1) + 'x' + fmtNum(o.h, 2)).join('|')],
+  ['sum.slicer', s => s.slicerVersion || '—', s => s.slicerVersion],
+];
+
+/* ---------- single mode ---------- */
+function renderSingle() {
+  const st = state.single;
+  const file = state.files.find(f => f.id === st.fileId);
+  if (!file) return h('div', { class: 'emptybox' }, t('single.empty'));
+  if (st.plateIdx >= file.plates.length) st.plateIdx = 0;
+  const p = file.plates[st.plateIdx];
+  const s = p.summary;
+
+  const fileSel = h('select', {
+    onchange: e => {
+      const prev = file.plates[st.plateIdx];
+      const nf = state.files.find(f => f.id === +e.target.value);
+      st.fileId = nf.id;
+      const same = prev && plateByName(nf, prev.name);
+      st.plateIdx = same ? nf.plates.indexOf(same) : firstSliced(nf);
+      render();
+    },
+  }, state.files.map(f => h('option', { value: f.id, selected: f.id === file.id }, f.name)));
+  const plateTabs = h('div', { class: 'tabs' }, file.plates.map((pl, i) =>
+    h('button', { class: 'tab' + (i === st.plateIdx ? ' on' : '') + (pl.sliced ? '' : ' unsliced'), onclick: () => { st.plateIdx = i; render(); }, title: pl.sliced ? '' : t('plate.unslicedTitle') },
+      plateTitle(file, pl), pl.sliced ? null : h('span', { class: 'tag' }, t('plate.unsliced')))));
+
+  const left = h('div', { class: 'side' },
+    h('div', { class: 'thumbwrap' },
+      thumbBox(p, st.thumb),
+      (p.thumbs.top && p.thumbs.main) ? h('div', { class: 'seg' },
+        h('button', { class: st.thumb === 'main' ? 'on' : '', onclick: () => { st.thumb = 'main'; render(); } }, t('thumb.iso')),
+        h('button', { class: st.thumb === 'top' ? 'on' : '', onclick: () => { st.thumb = 'top'; render(); } }, t('thumb.top'))) : null),
+    p.sliced ? null : h('div', { class: 'note warn' }, t('single.unslicedNote')),
+    h('table', { class: 'summary' }, h('tbody', null, SUMMARY_FIELDS.map(([label, fn]) => {
+      const v = fn(s, null);
+      return h('tr', null, h('th', null, t(label)), h('td', null, v == null || v === '' ? '—' : v));
+    }))),
+    fileInfo(file));
+
+  return h('div', null,
+    h('div', { class: 'bar' }, h('label', null, t('single.file'), ' ', fileSel), plateTabs),
+    h('div', { class: 'single' }, left, h('div', { class: 'main' }, settingsPanelSingle(file, p))));
+}
+
+function fileInfo(file) {
+  const items = [];
+  items.push(h('div', null, h('b', null, t('info.file')), ' ', file.name, h('span', { class: 'muted' }, ` (${fmtSize(file.size)})`)));
+  if (file.kind === '3mf') {
+    const sliced = file.plates.filter(p => p.sliced).length;
+    items.push(h('div', null, h('b', null, t('info.plates')), ' ', t('info.platesVal', { n: file.plates.length, sliced })));
+    items.push(h('div', null, h('b', null, t('info.layerProfile')), ' ', file.hasLayerProfile ? t('info.layerProfileYes') : t('val.no')));
+  } else {
+    items.push(h('div', null, h('b', null, t('info.format')), ' ', t('info.gcodeOnly')));
+  }
+  if (file.presets.length) {
+    items.push(h('div', null, h('b', null, t('info.presets')),
+      h('ul', null, file.presets.map(pr => h('li', null, pr.name, ' ',
+        h('span', { class: pr.used ? 'tag ok' : 'tag' }, pr.used ? t('info.used') : t('info.unused')),
+        h('div', { class: 'muted small' }, t('info.presetDetail', { inherits: pr.inherits || '—', keys: pr.keys.join(', ') })))))));
+  }
+  if (file.diffSys) {
+    const ds = file.diffSys;
+    const list = set => (set.size ? [...set].join(', ') : '—');
+    const parts = [];
+    if (ds.structured) {
+      parts.push(h('div', null, t('cat.process'), ': ', list(ds.process)));
+      ds.filaments.forEach((f, i) => parts.push(h('div', null, t('cat.filament', { n: i + 1 }), ': ', list(f))));
+      parts.push(h('div', null, t('cat.printer'), ': ', list(ds.printer)));
+    } else parts.push(h('div', null, list(ds.all)));
+    items.push(h('div', null, h('b', null, t('info.changed')), h('div', { class: 'small' }, parts)));
+  }
+  if (file.warnings.length) items.push(h('div', { class: 'note warn' }, file.warnings.map(warnText).join(' / ')));
+  return h('div', { class: 'fileinfo' }, items);
+}
+
+function settingsPanelSingle(file, p) {
+  const st = state.single;
+  const hasJson = !!file.project;
+  if (!hasJson && st.source !== 'gcode') st.source = 'gcode';
+  if (!p.sliced && st.source !== 'gcode') st.source = 'gcode';
+
+  const srcSel = h('select', { onchange: e => { st.source = e.target.value; render(); } },
+    h('option', { value: 'gcode', selected: st.source === 'gcode' }, p.sliced ? t('src.gcode') : t('src.json')),
+    hasJson && p.sliced ? h('option', { value: 'json', selected: st.source === 'json' }, t('src.jsonRef')) : null,
+    hasJson && p.sliced ? h('option', { value: 'jsondiff', selected: st.source === 'jsondiff' }, t('src.jsondiff')) : null);
+
+  if (st.source === 'jsondiff') {
+    const jd = p.jsonDiff;
+    const rows = jd.rows.filter(r => matchesQuery(r.key, [r.json, r.gcode], st.q));
+    return h('div', null,
+      h('div', { class: 'tools' }, h('label', null, t('tools.view'), ' ', srcSel), searchBox(st)),
+      h('div', { class: 'note' }, t('jsondiff.note', { n: jd.formatOnly })),
+      h('table', { class: 'grid' },
+        h('thead', null, h('tr', null, h('th', null, t('col.key')), h('th', null, t('col.kind')), h('th', null, t('col.json')), h('th', null, t('col.gcode')))),
+        h('tbody', null, rows.map(r => h('tr', { class: r.kind === 'diff' ? 'hl' : '' },
+          keyCell(r.key), h('td', null, t('kind.' + r.kind)),
+          h('td', null, r.json ? renderValue(r.key, r.json, r.gcode) : h('span', { class: 'missing' }, t('val.none'))),
+          h('td', null, r.gcode ? renderValue(r.key, r.gcode, r.json) : h('span', { class: 'missing' }, t('val.none'))))))));
+  }
+
+  const cfg = st.source === 'json' ? file.project : p.config;
+  const ds = file.diffSys;
+  let keys = [...cfg.keys()].sort();
+  const total = keys.length;
+  if (st.filter === 'changed') keys = keys.filter(k => ds && ds.all.has(k));
+  keys = keys.filter(k => matchesQuery(k, [cfg.get(k)], st.q));
+  const filterSel = h('select', { onchange: e => { st.filter = e.target.value; render(); } },
+    h('option', { value: 'all', selected: st.filter === 'all' }, t('filter.all')),
+    h('option', { value: 'changed', selected: st.filter === 'changed' }, t('filter.changedSingle')));
+  return h('div', null,
+    h('div', { class: 'tools' }, h('label', null, t('tools.view'), ' ', srcSel), h('label', null, t('tools.filter'), ' ', filterSel), searchBox(st),
+      h('span', { class: 'count' }, t('count.single', { shown: keys.length, total }))),
+    h('table', { class: 'grid' },
+      h('thead', null, h('tr', null, h('th', null, t('col.keyRaw')), h('th', null, t('col.value')))),
+      h('tbody', null, keys.map(k => {
+        const cat = diffSysCategory(ds, k);
+        return h('tr', { class: cat ? 'chg' : '' }, keyCell(k, [cat]), h('td', null, renderValue(k, cfg.get(k))));
+      }))));
+}
+
+function searchBox(st) {
+  const inp = h('input', { type: 'search', placeholder: t('tools.search'), value: st.q });
+  inp.addEventListener('input', e => {
+    st.q = e.target.value;
+    clearTimeout(searchBox.timer);
+    searchBox.timer = setTimeout(() => { render(); const el = $('input[type=search]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 200);
+  });
+  return inp;
+}
+
+/* ---------- compare mode ---------- */
+const FILTERS = ['diff', 'changedDiff', 'changed', 'all'];
+
+function renderCompare() {
+  const cmp = state.compare;
+  if (!state.files.length) return h('div', { class: 'emptybox' }, t('cmp.empty'));
+  if (cmp.base >= cmp.cols.length) cmp.base = 0;
+  const cols = cmp.cols;
+
+  const mapping = h('div', { class: 'mapping' },
+    h('b', null, t('cmp.mapping')),
+    cols.map((c, i) => [i ? h('span', { class: 'arrow' }, ' ⇔ ') : null,
+      h('span', { class: 'mapitem' + (i === cmp.base ? ' base' : '') }, h('b', null, LETTERS[i] + ': '), colTitle(c))]),
+    h('span', { class: 'mapbtns' },
+      h('label', { class: 'small', title: t('cmp.linkTitle') },
+        h('input', { type: 'checkbox', checked: cmp.linkPlates, onchange: e => { cmp.linkPlates = e.target.checked; } }), ' ', t('cmp.link')),
+      h('button', { onclick: () => alignColumns('number'), title: t('cmp.alignNumTitle') }, t('cmp.alignNum')),
+      h('button', { onclick: () => alignColumns('name'), title: t('cmp.alignNameTitle') }, t('cmp.alignName')),
+      cols.length < MAX_COLS ? h('button', { onclick: addColumn }, t('cmp.addCol')) : null));
+
+  if (cols.length < 2) return h('div', null, mapping, h('div', { class: 'emptybox' }, t('cmp.needTwo')));
+
+  const srcSel = h('select', { onchange: e => { cmp.source = e.target.value; render(); } },
+    h('option', { value: 'gcode', selected: cmp.source === 'gcode' }, t('src.cmpGcode')),
+    h('option', { value: 'json', selected: cmp.source === 'json' }, t('src.jsonRef')));
+  const filterSel = h('select', { onchange: e => { cmp.filter = e.target.value; render(); } },
+    FILTERS.map(v => h('option', { value: v, selected: cmp.filter === v }, t('filter.' + v))));
+
+  const rows = buildCompareRows(cols, cmp.source);
+  const total = rows.length;
+  const nDiff = rows.filter(r => rowDiffers(r, cmp.base)).length;
+  let shown = rows.filter(r => {
+    const d = rowDiffers(r, cmp.base);
+    if (cmp.filter === 'changedDiff') return d && r.anyChanged;
+    if (cmp.filter === 'diff') return d;
+    if (cmp.filter === 'changed') return r.anyChanged;
+    return true;
+  });
+  shown = shown.filter(r => matchesQuery(r.key, r.vals, cmp.q));
+
+  const headRow = h('tr', null, h('th', { class: 'corner' }, t('col.item')), cols.map((c, i) => h('th', { class: i === cmp.base ? 'basecol' : '' },
+    h('div', { class: 'colhead' },
+      h('div', { class: 'colrow' }, h('span', { class: 'letter' }, LETTERS[i]),
+        h('label', { class: 'baseradio', title: t('cmp.baseTitle') },
+          h('input', { type: 'radio', name: 'base', checked: i === cmp.base, onchange: () => { cmp.base = i; render(); } }), t('cmp.base')),
+        h('button', { class: 'x', title: t('cmp.removeCol'), onclick: () => { cols.splice(i, 1); if (cmp.base >= cols.length) cmp.base = 0; else if (i < cmp.base) cmp.base--; render(); } }, '×')),
+      h('select', { onchange: e => { const f = state.files.find(x => x.id === +e.target.value); c.file = f; c.plate = plateByName(f, c.plate.name) || mapPlate(cols[cmp.base] === c ? null : cols[cmp.base], f, 'number'); render(); } },
+        state.files.map(f => h('option', { value: f.id, selected: f === c.file }, f.name))),
+      h('select', { onchange: e => onColumnPlateChange(c, c.file.plates[+e.target.value]) },
+        c.file.plates.map((p, pi) => h('option', { value: pi, selected: p === c.plate }, plateTitle(c.file, p) + (p.sliced ? '' : t('plate.unslicedSuffix'))))),
+      thumbBox(c.plate, 'main', true)))));
+
+  const sums = cols.map(c => c.plate.summary);
+  const summaryRows = SUMMARY_FIELDS.map(([label, fn, key]) => {
+    const bk = key(sums[cmp.base]);
+    return h('tr', null, h('td', { class: 'key' }, t(label)), sums.map((s, i) => {
+      const differs = i !== cmp.base && String(key(s)) !== String(bk);
+      const v = fn(s, i === cmp.base ? null : sums[cmp.base]);
+      return h('td', { class: (differs ? 'diff' : '') + (i === cmp.base ? ' basecol' : '') }, v == null || v === '' ? '—' : v);
+    }));
+  });
+
+  // settings identical but results differ
+  let noDiffWarn = null;
+  const b0 = sums[cmp.base];
+  const resultDiff = sums.some((s, i) => i !== cmp.base && (Math.abs((s.weight || 0) - (b0.weight || 0)) > 0.005 || Math.round(s.time || 0) !== Math.round(b0.time || 0)));
+  if (nDiff === 0 && resultDiff) noDiffWarn = h('div', { class: 'note warn' }, t('cmp.noDiffWarn'));
+
+  const srcs = cols.map(c => (cmp.source === 'json' && c.file.project ? 'json' : c.plate.configSource));
+  const mixed = srcs.includes('json') && srcs.includes('gcode');
+  const mixedNote = mixed ? h('div', { class: 'note warn' }, t('cmp.mixedNote', { cols: cols.map((c, i) => (srcs[i] === 'json' ? LETTERS[i] : null)).filter(Boolean).join(', ') })) : null;
+
+  const settingRows = shown.map(r => {
+    const base = r.vals[cmp.base];
+    return h('tr', null, keyCell(r.key, r.changed.map((ch, i) => (ch ? diffSysCategory(cols[i].file.diffSys, r.key) : null))),
+      r.vals.map((v, i) => h('td', { class: (cellDiffers(r, i, cmp.base) ? 'diff' : '') + (i === cmp.base ? ' basecol' : '') },
+        renderValue(r.key, v, i === cmp.base ? null : base))));
+  });
+
+  const ncol = cols.length + 1;
+  return h('div', null,
+    mapping,
+    h('div', { class: 'tools' }, h('label', null, t('tools.compareSrc'), ' ', srcSel), h('label', null, t('tools.filter'), ' ', filterSel), searchBox(cmp),
+      h('span', { class: 'count' }, t('count.compare', { shown: shown.length, diff: nDiff, total }))),
+    noDiffWarn, mixedNote,
+    h('div', { class: 'cmpwrap' },
+      h('table', { class: 'grid cmp', style: { minWidth: (180 + cols.length * 240) + 'px' } },
+        h('thead', null, headRow),
+        h('tbody', null,
+          h('tr', { class: 'section' }, h('td', { colspan: ncol }, t('cmp.sectionSummary'))),
+          summaryRows,
+          h('tr', { class: 'section' }, h('td', { colspan: ncol }, t('cmp.sectionSettings', { filter: t('filter.' + cmp.filter) }))),
+          settingRows.length ? settingRows : h('tr', null, h('td', { colspan: ncol, class: 'muted center' }, nDiff === 0 ? t('cmp.noSettingDiff') : t('cmp.noMatchFilter')))))));
+}
+
+function addColumn() {
+  const cmp = state.compare;
+  const used = new Set(cmp.cols.map(c => c.plate));
+  for (const f of state.files) {
+    const p = f.plates.find(pl => pl.sliced && !used.has(pl)) || f.plates.find(pl => !used.has(pl));
+    if (p) { cmp.cols.push({ file: f, plate: p }); render(); return; }
+  }
+  const f = state.files[0];
+  cmp.cols.push({ file: f, plate: f.plates[0] });
+  render();
+}
+
+/* ---------- page ---------- */
+function applyStaticTexts() {
+  document.title = t('app.title');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = ''; rich(t(el.dataset.i18n)).forEach(n => el.append(n)); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  const about = $('#aboutbody');
+  about.textContent = '';
+  about.appendChild(h('p', null, rich(t('about.intro'))));
+  const items = [];
+  for (let i = 1; t('about.li' + i) !== 'about.li' + i; i++) items.push(h('li', null, rich(t('about.li' + i))));
+  about.appendChild(h('ul', null, items));
+  about.appendChild(h('p', { class: 'small muted' }, rich(t('about.license', { fflate: FFLATE_VERSION }))));
+  const sel = $('#langsel');
+  sel.textContent = '';
+  Object.keys(LOCALES).forEach(code => sel.appendChild(h('option', { value: code, selected: code === lang }, LOCALES[code].name)));
+}
+
+function render() {
+  const root = $('#app');
+  const scrollY = window.scrollY;
+  root.textContent = '';
+  const fl = $('#filelist');
+  fl.textContent = '';
+  state.files.forEach(f => fl.appendChild(h('span', { class: 'chip' }, f.name, h('button', { title: t('header.close'), onclick: () => removeFile(f.id) }, '×'))));
+  document.querySelectorAll('.modebtn').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
+  root.appendChild(state.mode === 'single' ? renderSingle() : renderCompare());
+  window.scrollTo(0, scrollY);
+}
+
+function init() {
+  lang = pickLang();
+  document.documentElement.lang = lang;
+  applyStaticTexts();
+  $('#langsel').addEventListener('change', e => setLang(e.target.value));
+  const input = $('#fileinput');
+  input.addEventListener('change', e => { handleFiles(e.target.files); input.value = ''; });
+  $('#openbtn').addEventListener('click', () => input.click());
+  document.querySelectorAll('.modebtn').forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.mode; render(); }));
+  let depth = 0;
+  window.addEventListener('dragenter', e => { e.preventDefault(); depth++; document.body.classList.add('dragging'); });
+  window.addEventListener('dragleave', e => { e.preventDefault(); if (--depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    e.preventDefault(); depth = 0; document.body.classList.remove('dragging');
+    if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+  $('#aboutbtn').addEventListener('click', () => $('#about').toggleAttribute('open'));
+  render();
+}
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
