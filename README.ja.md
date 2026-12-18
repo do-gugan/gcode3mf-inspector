@@ -8,7 +8,7 @@ Bambu Studio でスライス／エクスポートした **`.gcode.3mf`**（通�
 
 **HTMLファイル1つ**だけで動きます。処理はすべてブラウザの中で行い、ファイルをどこかに送信することはありません。
 
-> バージョン 0.1。Bambu Lab や Bambuddy とは関係のない非公式ツールです。
+> バージョン 0.2。Bambu Lab や Bambuddy とは関係のない非公式ツールです。
 > [Claude Code](https://claude.com/claude-code) を使ったバイブコーディングで作成しました。
 
 ![比較表示：3つの版を並べて比較](docs/screenshot-compare.png)

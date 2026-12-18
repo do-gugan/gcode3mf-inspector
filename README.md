@@ -8,7 +8,7 @@ A `.gcode.3mf` does not contain the 3D model itself (only the sliced G-code, thu
 
 It is a **single HTML file**. It runs entirely in your browser and never sends your files anywhere.
 
-> Version 0.1. This is an unofficial tool and is not affiliated with Bambu Lab or Bambuddy.
+> Version 0.2. This is an unofficial tool and is not affiliated with Bambu Lab or Bambuddy.
 > It was built by vibe coding with [Claude Code](https://claude.com/claude-code).
 
 ![Compare view: three versions of a print side by side](docs/screenshot-compare.png)
