@@ -22,6 +22,8 @@ registerLocale('en', {
 
     'status.unsupported': 'Unsupported file type: {name}',
     'status.loading': 'Loading {name} …',
+    'status.loadingPct': 'Loading {name} … {pct}%',
+    'status.loadingPlate': 'Loading {name} (plate {n}) … {pct}%',
     'status.failed': 'Could not read {name} ({msg})',
     'warn.noConfigBlockFile': 'No CONFIG_BLOCK found (this may not be Bambu Studio G-code)',
     'warn.badProjectJson': 'project_settings.config is not valid JSON: {msg}',

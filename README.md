@@ -42,6 +42,12 @@ It is a **single HTML file**. It runs entirely in your browser and never sends y
 - The page ships with a Content-Security-Policy that blocks every network connection (`connect-src 'none'`), and it loads no external scripts, fonts or images.
 - When you use a copy saved on your own computer, you can even run it offline. If you prefer not to trust a hosted copy, use a saved one.
 
+## Performance
+
+The G-code is read from the start in small pieces, and only the parts the viewer needs (header, settings and layer heights) are kept; the toolpath is discarded as it streams by. Large files therefore use little memory: in a test, opening three files with 135 MB of G-code each (36 MB `.gcode.3mf`) at once used about 300 MB of browser memory (about 650 MB in v0.1).
+
+Real print files have mostly been tested with relatively light projects of around one hour of print time. If it feels slow, try comparing fewer files at a time.
+
 ## What `.gcode.3mf` files do not record
 
 Bambu Studio does not store the following in a sliced `.gcode.3mf`, so no viewer can show them directly:

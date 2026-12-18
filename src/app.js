@@ -117,10 +117,16 @@ async function handleFiles(list) {
     setStatus(t('status.loading', { name: f.name }));
     await new Promise(r => setTimeout(r, 20));
     try {
-      const buf = await f.arrayBuffer();
+      let lastPct = -1;
+      const onProgress = (r, plate) => {
+        const pct = Math.floor(r * 100);
+        if (pct === lastPct) return;
+        lastPct = pct;
+        setStatus(plate ? t('status.loadingPlate', { name: f.name, n: plate, pct }) : t('status.loadingPct', { name: f.name, pct }));
+      };
       const file = /\.gcode$/i.test(f.name)
-        ? loadGcodeFile(f.name, new Uint8Array(buf))
-        : loadThreeMf(f.name, buf, { urlFor: bytes => URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
+        ? await loadGcodeFile(f.name, f, { onProgress })
+        : await loadThreeMf(f.name, await f.arrayBuffer(), { onProgress, urlFor: bytes => URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
       state.files.push(file);
       if (state.single.fileId == null) {
         state.single.fileId = file.id;

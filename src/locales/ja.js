@@ -22,6 +22,8 @@ registerLocale('ja', {
 
     'status.unsupported': '対応していない形式です: {name}',
     'status.loading': '読み込み中: {name} …',
+    'status.loadingPct': '読み込み中: {name} … {pct}%',
+    'status.loadingPlate': '読み込み中: {name}（プレート{n}）… {pct}%',
     'status.failed': '読み込みに失敗しました: {name}（{msg}）',
     'warn.noConfigBlockFile': 'CONFIG_BLOCK が見つかりません（Bambu Studio 以外のG-codeの可能性）',
     'warn.badProjectJson': 'project_settings.config を JSON として読めませんでした: {msg}',

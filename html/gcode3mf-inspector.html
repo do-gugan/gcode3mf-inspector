@@ -339,43 +339,130 @@ function parseConfigBlock(block, jsonTypes) {
   return { cfg, rawMap };
 }
 
-function parseGcodeThumb(text) {
-  // ; thumbnail begin 300x300 12345 ... ; thumbnail end
-  const m = text.match(/; thumbnail(?:_PNG)? begin (\d+)x(\d+) \d+\r?\n([\s\S]*?); thumbnail(?:_PNG)? end/);
-  if (!m) return null;
-  const b64 = m[3].replace(/^;\s?/gm, '').replace(/\s+/g, '');
-  return 'data:image/png;base64,' + b64;
-}
 
-function analyzeLayers(text) {
-  // レイヤー開始時の「; Z_HEIGHT」直後の「; LAYER_HEIGHT」だけを使う
-  // （フィーチャーごとの LAYER_HEIGHT はインフィル結合やアイロニングで別値になるため除外）
-  const re = /^; Z_HEIGHT: [\d.]+\r?\n; LAYER_HEIGHT: ([\d.]+)/gm;
-  let m, first = true;
-  const vals = [];
-  while ((m = re.exec(text))) {
-    if (first) { first = false; continue; } // 1層目は除外
-    vals.push(Math.round(parseFloat(m[1]) * 1000) / 1000);
-  }
-  if (!vals.length) return null;
-  let min = Infinity, max = -Infinity;
-  for (const v of vals) { if (v < min) min = v; if (v > max) max = v; }
-  return { min, max, variable: max - min > 0.002, count: vals.length + 1 };
-}
 
 // G-code テキスト全体から必要な情報を抽出
+// Streaming G-code parser: feed text chunks with push(), then call finish().
+// Only the header, CONFIG_BLOCK, the first thumbnail and per-layer heights are kept;
+// the toolpath itself is discarded as it streams by, so memory stays small even for huge files.
+class GcodeStreamParser {
+  constructor(jsonTypes) {
+    this.jsonTypes = jsonTypes;
+    this.carry = '';
+    this.mode = null;          // 'header' | 'config' | 'thumb'
+    this.header = [];
+    this.config = [];
+    this.thumb = [];
+    this.thumbDone = false;
+    this.hasHeader = false;
+    this.hasConfig = false;
+    this.afterZ = false;
+    this.firstLayer = true;
+    this.lmin = Infinity;
+    this.lmax = -Infinity;
+    this.lcount = 0;
+  }
+  push(text) {
+    const s = this.carry ? this.carry + text : text;
+    let start = 0, nl;
+    while ((nl = s.indexOf('\n', start)) >= 0) {
+      if (s.charCodeAt(start) === 59 /* ; */ || this.mode) this.line(s, start, nl);
+      else this.afterZ = false;
+      start = nl + 1;
+    }
+    this.carry = start < s.length ? s.slice(start) : '';
+  }
+  line(s, a, b) {
+    if (b > a && s.charCodeAt(b - 1) === 13) b--; // CRLF
+    const l = s.slice(a, b);
+    const m = this.mode;
+    if (m) {
+      if (m === 'header' && l.startsWith('; HEADER_BLOCK_END')) { this.mode = null; return; }
+      if (m === 'config' && l.startsWith('; CONFIG_BLOCK_END')) { this.mode = null; return; }
+      if (m === 'thumb' && /^; (thumbnail(_PNG)? end|THUMBNAIL_BLOCK_END)/.test(l)) { this.mode = null; this.thumbDone = true; return; }
+      (m === 'header' ? this.header : m === 'config' ? this.config : this.thumb).push(l);
+      return;
+    }
+    if (l.startsWith('; Z_HEIGHT:')) { this.afterZ = true; return; }
+    if (this.afterZ && l.startsWith('; LAYER_HEIGHT:')) {
+      this.afterZ = false;
+      this.lcount++;
+      if (this.firstLayer) { this.firstLayer = false; return; } // skip the first layer
+      const v = Math.round(parseFloat(l.slice(15)) * 1000) / 1000;
+      if (v < this.lmin) this.lmin = v;
+      if (v > this.lmax) this.lmax = v;
+      return;
+    }
+    this.afterZ = false;
+    if (l.startsWith('; HEADER_BLOCK_START')) { this.mode = 'header'; this.hasHeader = true; return; }
+    if (l.startsWith('; CONFIG_BLOCK_START')) { this.mode = 'config'; this.hasConfig = true; return; }
+    if (!this.thumbDone && /^; thumbnail(_PNG)? begin /.test(l)) { this.mode = 'thumb'; return; }
+  }
+  finish() {
+    if (this.carry) { const c = this.carry + '\n'; this.carry = ''; this.push(c); }
+    // join() makes fresh strings, so nothing keeps the big input chunks alive
+    const header = parseHeader(this.hasHeader ? '\n' + this.header.join('\n') + '\n' : null);
+    const { cfg, rawMap } = parseConfigBlock(this.hasConfig ? '\n' + this.config.join('\n') + '\n' : null, this.jsonTypes);
+    let thumb = null;
+    if (this.thumb.length) thumb = 'data:image/png;base64,' + this.thumb.join('').replace(/^;\s?/gm, '').replace(/;\s?/g, '').replace(/\s+/g, '');
+    const layers = this.lcount > 1 && this.lmin !== Infinity
+      ? { min: this.lmin, max: this.lmax, variable: this.lmax - this.lmin > 0.002, count: this.lcount }
+      : null;
+    return { header, config: cfg, configRaw: rawMap, hasConfigBlock: this.hasConfig, layers, thumb };
+  }
+}
+
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
+
+// Parse a G-code given as a whole string (kept for tests and small inputs)
 function parseGcodeText(text, jsonTypes) {
-  const header = parseHeader(findBlock(text, '; HEADER_BLOCK_START', '; HEADER_BLOCK_END'));
-  const cfgBlock = findBlock(text, '; CONFIG_BLOCK_START', '; CONFIG_BLOCK_END');
-  const { cfg, rawMap } = parseConfigBlock(cfgBlock, jsonTypes);
-  return {
-    header,
-    config: cfg,
-    configRaw: rawMap,
-    hasConfigBlock: !!cfgBlock,
-    layers: analyzeLayers(text),
-    thumb: parseGcodeThumb(text.slice(0, 2000000)),
-  };
+  const ps = new GcodeStreamParser(jsonTypes);
+  ps.push(text);
+  return ps.finish();
+}
+
+// Inflate one zip entry in slices and stream it through the parser
+async function parseGcodeFromZip(u8, entryName, jsonTypes, onProgress) {
+  const ps = new GcodeStreamParser(jsonTypes);
+  const dec = new TextDecoder('utf-8');
+  let found = false, err = null;
+  const uz = new fflate.Unzip(f => {
+    if (f.name !== entryName) return;
+    found = true;
+    f.ondata = (e, dat, final) => {
+      if (e) { err = e; return; }
+      ps.push(dec.decode(dat, { stream: !final }));
+    };
+    f.start();
+  });
+  uz.register(fflate.UnzipInflate);
+  const STEP = 256 * 1024; // compressed bytes per slice
+  for (let i = 0; i < u8.length; i += STEP) {
+    const end = Math.min(i + STEP, u8.length);
+    uz.push(u8.subarray(i, end), end >= u8.length);
+    if (err) throw err;
+    if (onProgress) onProgress(end / u8.length);
+    if ((i / STEP) % 8 === 7) await yieldUI();
+  }
+  if (!found) throw new Error('entry not found: ' + entryName);
+  return ps.finish();
+}
+
+// Stream a plain .gcode given as a Blob/File (or a Uint8Array in tests)
+async function parseGcodeFromBlob(src, onProgress) {
+  const ps = new GcodeStreamParser(null);
+  const dec = new TextDecoder('utf-8');
+  const size = src.size != null ? src.size : src.length;
+  const STEP = 4 * 1024 * 1024;
+  for (let i = 0; i < size; i += STEP) {
+    const end = Math.min(i + STEP, size);
+    const chunk = src.slice(i, end);
+    const bytes = chunk.arrayBuffer ? new Uint8Array(await chunk.arrayBuffer()) : chunk;
+    ps.push(dec.decode(bytes, { stream: end < size }));
+    if (onProgress) onProgress(end / size);
+    await yieldUI();
+  }
+  return ps.finish();
 }
 
 /* ---------- XML ---------- */
@@ -475,11 +562,10 @@ function makePlateFromGcode(p, g) {
   return p;
 }
 
-function loadGcodeFile(name, bytes) {
-  const text = td.decode(bytes);
-  const g = parseGcodeText(text, null);
+async function loadGcodeFile(name, src, opts) {
+  const g = await parseGcodeFromBlob(src, opts && opts.onProgress);
   const file = {
-    id: ++fileSeq, name, kind: 'gcode', size: bytes.length,
+    id: ++fileSeq, name, kind: 'gcode', size: src.size != null ? src.size : src.length,
     slicerVersion: g.header.slicerVersion || '', project: null, projectRaw: null,
     presets: [], plates: [], warnings: [], hasLayerProfile: false,
   };
@@ -491,7 +577,7 @@ function loadGcodeFile(name, bytes) {
   return file;
 }
 
-function loadThreeMf(name, buf, opts) {
+async function loadThreeMf(name, buf, opts) {
   const u8 = new Uint8Array(buf);
   const urlFor = (opts && opts.urlFor) || (() => null);
   // 1回目：G-code 以外（PNG は pick を除く）
@@ -581,8 +667,8 @@ function loadThreeMf(name, buf, opts) {
 
     const gpath = (meta.gcode_file || '').replace(/^\//, '');
     if (gpath && listing.includes(gpath)) {
-      const one = fflate.unzipSync(u8, { filter: f => f.name === gpath });
-      const g = parseGcodeText(td.decode(one[gpath]), file.projectTypes);
+      const prog = opts && opts.onProgress;
+      const g = await parseGcodeFromZip(u8, gpath, file.projectTypes, prog ? r => prog(r, index) : null);
       makePlateFromGcode(p, g);
       if (!g.hasConfigBlock) file.warnings.push({ key: 'warn.noConfigBlockPlate', vars: { n: index } });
     } else {
@@ -780,6 +866,8 @@ registerLocale('en', {
 
     'status.unsupported': 'Unsupported file type: {name}',
     'status.loading': 'Loading {name} …',
+    'status.loadingPct': 'Loading {name} … {pct}%',
+    'status.loadingPlate': 'Loading {name} (plate {n}) … {pct}%',
     'status.failed': 'Could not read {name} ({msg})',
     'warn.noConfigBlockFile': 'No CONFIG_BLOCK found (this may not be Bambu Studio G-code)',
     'warn.badProjectJson': 'project_settings.config is not valid JSON: {msg}',
@@ -934,6 +1022,8 @@ registerLocale('ja', {
 
     'status.unsupported': '対応していない形式です: {name}',
     'status.loading': '読み込み中: {name} …',
+    'status.loadingPct': '読み込み中: {name} … {pct}%',
+    'status.loadingPlate': '読み込み中: {name}（プレート{n}）… {pct}%',
     'status.failed': '読み込みに失敗しました: {name}（{msg}）',
     'warn.noConfigBlockFile': 'CONFIG_BLOCK が見つかりません（Bambu Studio 以外のG-codeの可能性）',
     'warn.badProjectJson': 'project_settings.config を JSON として読めませんでした: {msg}',
@@ -1182,10 +1272,16 @@ async function handleFiles(list) {
     setStatus(t('status.loading', { name: f.name }));
     await new Promise(r => setTimeout(r, 20));
     try {
-      const buf = await f.arrayBuffer();
+      let lastPct = -1;
+      const onProgress = (r, plate) => {
+        const pct = Math.floor(r * 100);
+        if (pct === lastPct) return;
+        lastPct = pct;
+        setStatus(plate ? t('status.loadingPlate', { name: f.name, n: plate, pct }) : t('status.loadingPct', { name: f.name, pct }));
+      };
       const file = /\.gcode$/i.test(f.name)
-        ? loadGcodeFile(f.name, new Uint8Array(buf))
-        : loadThreeMf(f.name, buf, { urlFor: bytes => URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
+        ? await loadGcodeFile(f.name, f, { onProgress })
+        : await loadThreeMf(f.name, await f.arrayBuffer(), { onProgress, urlFor: bytes => URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) });
       state.files.push(file);
       if (state.single.fileId == null) {
         state.single.fileId = file.id;
