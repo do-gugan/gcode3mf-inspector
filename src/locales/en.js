@@ -38,6 +38,7 @@ registerLocale('en', {
     'val.none': 'None',
     'val.empty': '(empty)',
     'val.emptyArray': '(empty array)',
+    'val.na': 'Not stored in this source',
     'val.missing': 'Not present in this version',
     'val.longInfo': ' ({lines} lines, {chars} chars)',
 
@@ -145,7 +146,7 @@ registerLocale('en', {
     'cmp.baseTitle': 'Highlight differences against this column',
     'cmp.removeCol': 'Remove this column',
     'cmp.noDiffWarn': 'The settings are identical, but weight or time differ. Objects, modifiers, parts, scale or placement may have changed (these are not recorded in .gcode.3mf).',
-    'cmp.mixedNote': 'Columns {cols} show project settings (JSON), not sliced G-code values. Automatic adjustments made while slicing (e.g. enable_prime_tower) and keys present only on one side can look like differences.',
+    'cmp.mixedNote': 'Columns {cols} show project settings (JSON), not sliced G-code values. Automatic adjustments made while slicing (e.g. enable_prime_tower) can still look like differences. Keys stored on only one side are shown as “Not stored in this source” and are not counted.',
     'cmp.sectionSummary': 'Summary & results',
     'cmp.sectionSettings': 'Settings ({filter})',
     'cmp.noSettingDiff': 'No differences in settings.',

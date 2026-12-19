@@ -549,9 +549,21 @@ function finalizeFile(file) {
   // プレート概要
   for (const p of file.plates) p.summary = buildSummary(file, p);
 
+  // Per-variant values: learn from the first sliced plate, then resolve the JSON for unsliced plates
+  file.projectResolved = file.project;
+  if (file.project && sliced) {
+    file.variantSel = variantSelections(file.project, sliced.config);
+    file.variantKinds = learnVariantKeys(file.project, sliced.config, file.variantSel);
+    file.projectResolved = resolveProject(file.project, file.variantSel, file.variantKinds);
+    for (const p of file.plates) if (!p.sliced && p.config === file.project) p.config = file.projectResolved;
+  }
+
   // JSON と G-code の差異（スライス済みプレートそれぞれ）
   for (const p of file.plates) {
-    if (p.sliced && file.project) p.jsonDiff = compareJsonGcode(file.project, p.config, p.gcode.configRaw, file.projectRaw);
+    if (p.sliced && file.project) {
+      const sel = variantSelections(file.project, p.config);
+      p.jsonDiff = compareJsonGcode(file.project, p.config, p.gcode.configRaw, file.projectRaw, learnVariantKeys(file.project, p.config, sel));
+    }
   }
 }
 
@@ -634,13 +646,74 @@ function flatKeys(v) {
   v.arr.forEach(x => x.split(';').map(y => y.trim()).filter(Boolean).forEach(y => s.add(y)));
   return [...s].sort().join(';');
 }
-function compareJsonGcode(json, gcode, gcodeRaw, jsonRaw) {
+/* ---------- extruder variants (X1C/H2D etc.) ----------
+ * Newer Bambu Studio versions store some settings once per extruder *variant* in the project JSON
+ * (e.g. "Direct Drive Standard" and "Direct Drive High Flow"), while the G-code only keeps the
+ * values for the variant actually used. We build index selections for the three layouts
+ * (process: per print_extruder_variant, filament: per filament_extruder_variant + filament_self_index,
+ * machine limits: 2 values (normal/silent) per printer_extruder_variant) and, per key, keep the
+ * selection that reproduces the G-code of a sliced plate.
+ */
+function variantSelections(json, gcode) {
+  const arr = k => (json.get(k) ? json.get(k).arr : []);
+  const PV = arr('print_extruder_variant'), MV = arr('printer_extruder_variant');
+  const FV = arr('filament_extruder_variant'), FSI = arr('filament_self_index');
+  const used = gcode && gcode.get('print_extruder_variant') ? gcode.get('print_extruder_variant').arr : null;
+  if (!used || !used.length) return null;
+  const fmap = (gcode.get('filament_map') || json.get('filament_map') || { arr: [] }).arr;
+  const nFil = (json.get('filament_settings_id') || { arr: [] }).arr.length;
+  const sel = {};
+  if (PV.length > used.length) sel.process = used.map(v => PV.indexOf(v));
+  if (MV.length > used.length) sel.machine = used.flatMap(v => { const k = MV.indexOf(v); return [2 * k, 2 * k + 1]; });
+  if (FV.length > nFil && FSI.length === FV.length) {
+    sel.filament = [];
+    for (let f = 1; f <= nFil; f++) {
+      const e = Math.max(1, parseInt(fmap[f - 1] || '1', 10)) - 1;
+      const v = used[e] || used[0];
+      sel.filament.push(FSI.findIndex((x, i) => String(x) === String(f) && FV[i] === v));
+    }
+  }
+  for (const k of Object.keys(sel)) if (sel[k].some(i => i < 0)) delete sel[k];
+  return Object.keys(sel).length ? sel : null;
+}
+function applySel(v, idx) {
+  if (!v || !v.vec || idx.some(i => i >= v.arr.length)) return null;
+  return { arr: idx.map(i => v.arr[i]), vec: true };
+}
+// For each JSON key whose expanded value matches the G-code once a selection is applied, remember the selection kind
+function learnVariantKeys(json, gcode, sel) {
+  const kinds = {};
+  if (!sel) return kinds;
+  const nFV = json.get('filament_extruder_variant') ? json.get('filament_extruder_variant').arr.length : 0;
+  for (const [k, jv] of json) {
+    const gv = gcode.get(k);
+    // filament overrides that never reach the G-code but are stored per filament variant
+    if (!gv && sel.filament && jv.vec && k.startsWith('filament_') && nFV > sel.filament.length && jv.arr.length === nFV) { kinds[k] = 'filament'; continue; }
+    if (!gv || !jv.vec || jv.arr.length <= gv.arr.length || valEq(jv, gv)) continue;
+    for (const kind of ['filament', 'process', 'machine']) {
+      if (!sel[kind]) continue;
+      const r = applySel(jv, sel[kind]);
+      if (r && valEq(r, gv)) { kinds[k] = kind; break; }
+    }
+  }
+  return kinds;
+}
+// Project JSON with the variant-expanded values reduced to the used variant
+function resolveProject(json, sel, kinds) {
+  if (!sel || !Object.keys(kinds).length) return json;
+  const out = new Map(json);
+  for (const k of Object.keys(kinds)) { const r = applySel(json.get(k), sel[kinds[k]]); if (r) out.set(k, r); }
+  return out;
+}
+
+function compareJsonGcode(json, gcode, gcodeRaw, jsonRaw, kinds) {
   const rows = [];
   let formatOnly = 0;
   for (const [k, jv] of json) {
     const gv = gcode.get(k);
     if (!gv) { rows.push({ key: k, kind: 'jsonOnly', json: jv, gcode: null }); continue; }
     const same = k === 'different_settings_to_system' ? flatKeys(jv) === flatKeys(gv) : valEq(jv, gv);
+    if (!same && kinds && kinds[k]) { formatOnly++; continue; } // per-variant values, the used one matches
     if (!same) { rows.push({ key: k, kind: 'diff', json: jv, gcode: gv }); continue; }
     const jr = jsonRaw ? jsonRaw[k] : null;
     const naive = Array.isArray(jr) ? jr.join(';') : String(jr);
@@ -652,8 +725,11 @@ function compareJsonGcode(json, gcode, gcodeRaw, jsonRaw) {
 
 /* ---------- 比較 ---------- */
 // columns: [{file, plate, source:'gcode'|'json'}]
+function columnSource(col, source) {
+  return source === 'json' && col.file.project ? 'json' : col.plate.configSource;
+}
 function columnConfig(col, source) {
-  if (source === 'json') return col.file.project || col.plate.config;
+  if (source === 'json') return col.file.projectResolved || col.file.project || col.plate.config;
   return col.plate.config;
 }
 
@@ -661,20 +737,23 @@ function buildCompareRows(columns, source) {
   const keys = new Set();
   const cfgs = columns.map(c => columnConfig(c, source) || new Map());
   cfgs.forEach(m => m.forEach((_, k) => keys.add(k)));
+  const srcs = columns.map(c => columnSource(c, source));
   const rows = [];
   for (const k of [...keys].sort()) {
     const vals = cfgs.map(m => m.get(k) || null);
+    // a key missing only because the column comes from the other source (G-code vs project JSON) is "not applicable"
+    const na = vals.map((v, i) => !v && vals.some((w, j) => w && srcs[j] !== srcs[i]) && !vals.some((w, j) => w && srcs[j] === srcs[i]));
     const changed = columns.map(c => c.file.diffSys && c.file.diffSys.all.has(k));
-    rows.push({ key: k, vals, changed, anyChanged: changed.some(Boolean) });
+    rows.push({ key: k, vals, na, changed, anyChanged: changed.some(Boolean) });
   }
   return rows;
 }
 function rowDiffers(row, baseIdx) {
-  const b = row.vals[baseIdx];
-  return row.vals.some((v, i) => i !== baseIdx && !valEq(v, b));
+  return row.vals.some((v, i) => cellDiffers(row, i, baseIdx));
 }
 function cellDiffers(row, i, baseIdx) {
-  return i !== baseIdx && !valEq(row.vals[i], row.vals[baseIdx]);
+  if (i === baseIdx || (row.na && (row.na[i] || row.na[baseIdx]))) return false;
+  return !valEq(row.vals[i], row.vals[baseIdx]);
 }
 
 if (typeof module !== 'undefined') module.exports = { normGcodeValue, normJsonValue, valEq, parseGcodeText, loadThreeMf, loadGcodeFile, buildCompareRows, rowDiffers, parseDiffSys };

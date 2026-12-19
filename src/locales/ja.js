@@ -38,6 +38,7 @@ registerLocale('ja', {
     'val.none': 'なし',
     'val.empty': '（空）',
     'val.emptyArray': '（空の配列）',
+    'val.na': 'この形式には記録されない',
     'val.missing': 'この版には存在しない',
     'val.longInfo': '（{lines}行・{chars}文字）',
 
@@ -145,7 +146,7 @@ registerLocale('ja', {
     'cmp.baseTitle': 'この列を基準にして違いをハイライト',
     'cmp.removeCol': 'この列を外す',
     'cmp.noDiffWarn': '設定の違いはありませんが、重量や時間が違います。オブジェクト・モディファイア・パーツ・スケール・配置の変更が考えられます（これらは .gcode.3mf には記録されません）。',
-    'cmp.mixedNote': '列 {cols} はスライス前のプロジェクト設定（JSON）の値です。G-code の実効値とはスライス時の自動調整（例：enable_prime_tower）や項目の有無で見かけ上の違いが出ることがあります。',
+    'cmp.mixedNote': '列 {cols} はスライス前のプロジェクト設定（JSON）の値です。G-code の実効値とはスライス時の自動調整（例：enable_prime_tower）で見かけ上の違いが出ることがあります。片方の形式にしかない項目は「この形式には記録されない」と表示し、差分には数えません。',
     'cmp.sectionSummary': '概要・結果',
     'cmp.sectionSettings': '設定（{filter}）',
     'cmp.noSettingDiff': '設定の違いはありません。',

@@ -433,7 +433,7 @@ function settingsPanelSingle(file, p) {
           h('td', null, r.gcode ? renderValue(r.key, r.gcode, r.json) : h('span', { class: 'missing' }, t('val.none'))))))));
   }
 
-  const cfg = st.source === 'json' ? file.project : p.config;
+  const cfg = st.source === 'json' ? (file.projectResolved || file.project) : p.config;
   const ds = file.diffSys;
   let keys = [...cfg.keys()].sort();
   const total = keys.length;
@@ -539,7 +539,7 @@ function renderCompare() {
     const base = r.vals[cmp.base];
     return h('tr', null, keyCell(r.key, r.changed.map((ch, i) => (ch ? diffSysCategory(cols[i].file.diffSys, r.key) : null))),
       r.vals.map((v, i) => h('td', { class: (cellDiffers(r, i, cmp.base) ? 'diff' : '') + (i === cmp.base ? ' basecol' : '') },
-        renderValue(r.key, v, i === cmp.base ? null : base))));
+        r.na[i] ? h('span', { class: 'missing' }, t('val.na')) : renderValue(r.key, v, i === cmp.base ? null : base))));
   });
 
   const ncol = cols.length + 1;
