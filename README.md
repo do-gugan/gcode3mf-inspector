@@ -8,6 +8,10 @@ A `.gcode.3mf` does not contain the 3D model itself (only the sliced G-code, thu
 
 It is a **single HTML file**. It runs entirely in your browser and never sends your files anywhere.
 
+**[▶ Try it in your browser (demo)](https://do-gugan.github.io/gcode3mf-inspector/html/gcode3mf-inspector.html)**
+
+The files you open are processed entirely inside your browser and are never uploaded to a server. If you would rather not rely on the hosted page, you can [download the HTML file and run it on your own computer](#usage).
+
 > Version 0.2.1. This is an unofficial tool and is not affiliated with Bambu Lab or Bambuddy.
 > It was built by vibe coding with [Claude Code](https://claude.com/claude-code).
 

@@ -8,6 +8,10 @@ Bambu Studio でスライス／エクスポートした **`.gcode.3mf`**（通�
 
 **HTMLファイル1つ**だけで動きます。処理はすべてブラウザの中で行い、ファイルをどこかに送信することはありません。
 
+**[▶ ブラウザで今すぐ試す（デモ）](https://do-gugan.github.io/gcode3mf-inspector/html/gcode3mf-inspector.html)**
+
+開いたファイルのデータはブラウザ内だけで処理され、サーバーにアップロードされることはありません。不安な場合は、[HTMLファイルをダウンロードして自分のパソコンで実行](#使い方)することもできます。
+
 > バージョン 0.2.1。Bambu Lab や Bambuddy とは関係のない非公式ツールです。
 > [Claude Code](https://claude.com/claude-code) を使ったバイブコーディングで作成しました。
 
